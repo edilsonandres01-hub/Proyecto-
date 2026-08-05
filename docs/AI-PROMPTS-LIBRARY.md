@@ -252,6 +252,10 @@ Preservar: montos, fechas, nombres producto.
 
 ## Prompts para agentes de CÓDIGO (Cursor/Cloud)
 
+> **Flujo recomendado (skills del repo):** ver [`dev-workflow/README.md`](./dev-workflow/README.md)  
+> Rules: `.cursor/rules/ai-dev-fundamentals.mdc` · Skills: `.cursor/skills/{grill-me,write-prd,prd-to-issues,implement-afk,review-smart,deepen-modules}.md`  
+> Arranque de feature: [`dev-workflow/MASTER-PROMPT.md`](./dev-workflow/MASTER-PROMPT.md)
+
 ### Agent-0-Platform (Sprint 1)
 
 ```

@@ -49,9 +49,10 @@ npm run audit:supervisor
 | Documento | Descripción |
 |-----------|-------------|
 | [Engineering Playbook](docs/PYMEBOT-ENGINEERING-PLAYBOOK.md) | Guía del ingeniero a cargo |
+| [Dev workflow con IA (Cursor)](docs/dev-workflow/README.md) | Grill → PRD → Kanban → AFK → Review (skills en `.cursor/`) |
 | [Sprint Plan](docs/SPRINT-PLAN.md) | 12 sprints |
 | [Team & Parallel Agents](docs/TEAM-AND-PARALLEL-AGENTS.md) | Equipo + agentes |
-| [AI Prompts Library](docs/AI-PROMPTS-LIBRARY.md) | Prompts por fase |
+| [AI Prompts Library](docs/AI-PROMPTS-LIBRARY.md) | Prompts del bot por fase |
 | [Architecture](docs/ARCHITECTURE.md) | Arquitectura |
 | [Audit Baseline](docs/AUDIT-BASELINE.md) | Gaps pre-build |
 | [Audit Report](docs/AUDIT-REPORT.md) | Supervisor post-build |

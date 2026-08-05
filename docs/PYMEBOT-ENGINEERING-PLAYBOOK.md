@@ -28,7 +28,8 @@ Ver [`ARCHITECTURE.md`](./ARCHITECTURE.md).
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Stack, monorepo, CI/CD, integraciones |
 | [`SPRINT-PLAN.md`](./SPRINT-PLAN.md) | 12 sprints detallados con historias y métricas |
 | [`TEAM-AND-PARALLEL-AGENTS.md`](./TEAM-AND-PARALLEL-AGENTS.md) | Equipo, RACI, agentes en paralelo |
-| [`AI-PROMPTS-LIBRARY.md`](./AI-PROMPTS-LIBRARY.md) | Prompts por fase y agente conversacional |
+| [`AI-PROMPTS-LIBRARY.md`](./AI-PROMPTS-LIBRARY.md) | Prompts por fase y agente conversacional (runtime) |
+| [`dev-workflow/README.md`](./dev-workflow/README.md) | Cómo desarrollar con Cursor/IA: Grill → PRD → Issues → AFK → Review |
 
 ---
 

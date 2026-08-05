@@ -1,0 +1,35 @@
+---
+description: Fundamentos de ingeniería con IA (smart zone, deep modules, feedback loops). Reglas siempre activas y cortas.
+alwaysApply: true
+---
+
+# AI Dev Fundamentals (PyMEBot)
+
+Mantén este contexto **pequeño**. No vuelques planes largos aquí.
+
+## Zonas del contexto
+- Trabaja en la **smart zone** (~≤100k tokens útiles). Si la sesión se alarga: **clear** y continúa desde un asset (issue/PRD/resumen), no compactes por hábito.
+- Preferir **clear + asset** sobre compactar historia enorme.
+
+## Forma del trabajo
+- Alineación (idea → criterio de hecho) = **human-in-the-loop**.
+- Implementación de issues AFK etiquetados = puede ser agente autónomo con TDD + feedback loops.
+- No “specs → código” a ciegas: el **código es el campo de batalla**. Mantén módulos y contratos en mente.
+
+## Arquitectura
+- Preferir **deep modules**: interfaz pequeña, mucha lógica adentro, límites de test claros.
+- Evitar grafos de archivos minúsculos sin límites de test (shallow modules).
+- Cada issue debe ser un **vertical slice / tracer bullet** cuando sea posible (schema + servicio + superficie mínima), no capas horizontales completas.
+
+## Calidad
+- Feedback loops son el techo: tests, typecheck, lint, contratos. Sin loops → salida ciega.
+- Preferir **TDD** (red → green → refactor) en lógica de dominio.
+- Review del agente en **contexto limpio** (no revisar en la misma sesión larga que implementó).
+- QA humano impone gusto y criterios de producto; no automatizar el gusto.
+
+## Estándares
+- Implementer: **pull** (skills/docs bajo demanda).
+- Reviewer: **push** (pegar estándares + diff en sesión fresca).
+
+## Doc rot
+- Issues/PRDs locales son assets de viaje. Al cerrar: archivar/borrar o marcar done. No dejar specs obsoletas en el repo para que el agente las tome como verdad.
