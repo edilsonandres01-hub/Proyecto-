@@ -2,7 +2,7 @@
 
 Agente IA en WhatsApp para micro-PyMEs en Latinoamérica: inventario, pedidos, cobros (Pix/SPEI/CoDi) y facturación electrónica sandbox (SAT/SEFAZ).
 
-## Demo rápida
+## Arranque local (commerce)
 
 ```bash
 npm install
@@ -11,6 +11,7 @@ cp packages/db/.env.example packages/db/.env
 
 cp apps/web/.env.example apps/web/.env
 # apps/web/.env → DATABASE_URL="file:$(pwd)/packages/db/prisma/dev.db"
+# NEXT_PUBLIC_MEETING_API_URL=http://localhost:5088
 
 npm run db:generate
 npm run db:push
@@ -26,27 +27,47 @@ Abre:
 - Portal merchant: http://localhost:3000/portal
 - Simulador WhatsApp: http://localhost:3000/sim
 - Meeting Copilot: http://localhost:3000/meeting
-- Meeting API (.NET): http://localhost:5088/swagger
+- Meeting API health: http://localhost:5088/health
 
-Tenant demo: `tenant_demo_mx` (Abarrotes Sol)
+Tenant seed: `tenant_demo_mx` (Abarrotes Sol)
 
-## Meeting Copilot Enterprise (híbrido)
+## Meeting Copilot Enterprise
+
+Núcleo productivo (Next.js UI + .NET 9 API + Postgres). Sin botón Demo en la UI; el modo scripted solo existe si `ALLOW_DEMO_MODE=true` en entornos no-Production (tests/fixtures).
+
+### Despliegue en cualquier servidor (Docker Compose)
 
 ```bash
-# API .NET 9 (in-memory store by default)
-export PATH="$HOME/.dotnet:$PATH"
-dotnet run --project services/meeting-api/src/Meeting.Api
+cp .env.example .env
+# Ajusta NEXT_PUBLIC_MEETING_API_URL / CORS_ORIGINS a la URL pública del API
 
-# Web UI
-npm run dev
-# open http://localhost:3000/meeting  (NEXT_PUBLIC_MEETING_API_URL=http://localhost:5088)
-
-# Full data plane
-docker compose -f infra/docker/docker-compose.yml up -d
-
-# Electron shell
-cd apps/meeting-desktop && npm install && npm start
+docker compose -f infra/docker/docker-compose.yml up -d --build
+# UI  → http://localhost:3000/meeting
+# API → http://localhost:5088/health
 ```
+
+Data plane opcional (Kafka/Redis/ES):
+
+```bash
+docker compose -f infra/docker/docker-compose.yml --profile data-plane up -d
+```
+
+Variables clave: ver [`.env.example`](.env.example) (`MEETING_DATABASE_URL`, `CORS_ORIGINS`, `REQUIRE_AUTH`/`OIDC_*`, `ZOOM_*`, `DEEPGRAM_*`, `OPENAI_*`).
+
+### Desarrollo local (sin Docker)
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+export ASPNETCORE_ENVIRONMENT=Development
+export ASPNETCORE_URLS=http://0.0.0.0:5088
+# Sin MEETING_DATABASE_URL → store in-memory (solo Development)
+dotnet run --project services/meeting-api/src/Meeting.Api --no-launch-profile
+
+npm run dev
+# open http://localhost:3000/meeting
+```
+
+Gotcha: `dotnet run` / `npm run meeting-api` sin `--no-launch-profile` usa el puerto **5145** de `launchSettings.json`. La UI espera **5088**.
 
 Docs: [`docs/meeting-enterprise/ARCHITECTURE.md`](docs/meeting-enterprise/ARCHITECTURE.md)
 
@@ -54,21 +75,22 @@ Docs: [`docs/meeting-enterprise/ARCHITECTURE.md`](docs/meeting-enterprise/ARCHIT
 
 | Path | Package |
 |------|---------|
-| `apps/web` | Next.js landing + portal + simulador + Meeting Copilot + APIs |
+| `apps/web` | Next.js landing + portal + simulador + Meeting Copilot UI |
 | `apps/meeting-desktop` | Electron shell for Meeting Copilot |
 | `services/meeting-api` | .NET 9 Clean Architecture API + SignalR + Kafka |
 | `packages/core` | Dominio puro (stock, pedidos, intent) |
 | `packages/agents` | Orquestador conversacional |
-| `packages/meeting` | Helpers TS (cliente/legado) |
+| `packages/meeting` | Helpers TS (legado; la UI usa el API .NET) |
 | `packages/adapters` | Mocks SPEI/CoDi/Pix + CFDI/NFC-e |
 | `packages/db` | Prisma + SQLite |
-| `infra/docker` | Compose PG/Kafka/Redis/ES/API |
+| `infra/docker` | Compose web + API + Postgres (+ profile data-plane) |
 | `infra/k8s` | Manifiestos Kubernetes |
 
 ## Tests y auditoría
 
 ```bash
 npm test
+npm run test:meeting-api
 npm run audit:supervisor
 ```
 
@@ -86,4 +108,4 @@ npm run audit:supervisor
 
 ## Nota
 
-Integraciones reales Meta/PAC/SEFAZ/PSP requieren credenciales. Este MVP usa adapters mock con las mismas interfaces.
+Integraciones reales Meta/PAC/SEFAZ/PSP requieren credenciales. El commerce MVP usa adapters mock con las mismas interfaces. Meeting Copilot usa Zoom/Deepgram/OpenAI solo cuando hay keys; en Production el join Zoom sin credenciales falla cerrado.

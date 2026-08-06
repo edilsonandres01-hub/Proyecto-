@@ -51,6 +51,8 @@ public sealed class CreateMeetingHandler(IMeetingRepository repo, IEventBus bus)
     public async Task<MeetingDto> Handle(CreateMeetingCommand request, CancellationToken cancellationToken)
     {
         var r = request.Request;
+        DemoMode.EnsureDemoAllowed(r.Demo);
+
         var meeting = new MeetingSession
         {
             Title = string.IsNullOrWhiteSpace(r.Title) ? (r.Demo ? "Demo — Meeting Copilot" : "Reunión") : r.Title!,
@@ -58,7 +60,7 @@ public sealed class CreateMeetingHandler(IMeetingRepository repo, IEventBus bus)
             ExternalMeetingUrl = r.ExternalMeetingUrl,
             Locale = r.Locale ?? "es-MX",
             TenantId = r.TenantId ?? "default",
-            ConsentCaptured = r.ConsentCaptured || r.Demo,
+            ConsentCaptured = r.ConsentCaptured,
             Status = MeetingStatus.Live,
             StartedAt = DateTimeOffset.UtcNow
         };
@@ -66,12 +68,13 @@ public sealed class CreateMeetingHandler(IMeetingRepository repo, IEventBus bus)
         meeting.Participants.Add(new Participant
         {
             MeetingId = meeting.Id,
-            DisplayName = string.IsNullOrWhiteSpace(r.SelfDisplayName) ? "Andrés" : r.SelfDisplayName!,
+            DisplayName = string.IsNullOrWhiteSpace(r.SelfDisplayName) ? "Host" : r.SelfDisplayName!,
             IsSelf = true,
-            Aliases = r.SelfAliases?.ToList() ?? ["Andres", "Andi"]
+            Aliases = r.SelfAliases?.ToList() ?? []
         });
 
-        if (r.Demo)
+        // Scripted transcript is only for ALLOW_DEMO_MODE non-Production (tests / local fixtures).
+        if (r.Demo && DemoMode.IsAllowed())
         {
             foreach (var line in DemoScript.Lines)
             {

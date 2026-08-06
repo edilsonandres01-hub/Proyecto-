@@ -4,7 +4,12 @@ import Link from 'next/link';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import * as signalR from '@microsoft/signalr';
-import { meetingApiBase, meetingFetch } from '@/lib/meeting-api';
+import {
+  meetingApiBase,
+  meetingFetch,
+  meetingSelfDisplayName,
+  meetingTenantId,
+} from '@/lib/meeting-api';
 
 type Insight = {
   id: string;
@@ -60,11 +65,13 @@ export default function MeetingEnterprisePage() {
   const [notesMd, setNotesMd] = useState('');
   const [memoryQ, setMemoryQ] = useState('');
   const [memoryHits, setMemoryHits] = useState<MemoryHit[]>([]);
-  const [botUrl, setBotUrl] = useState('https://zoom.us/j/demo');
+  const [botUrl, setBotUrl] = useState('');
   const [platform, setPlatform] = useState('Zoom');
-  const [consent, setConsent] = useState(true);
+  const [consent, setConsent] = useState(false);
+  const [title, setTitle] = useState('Reunión en vivo');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [botStatus, setBotStatus] = useState<string | null>(null);
 
   const recognitionRef = useRef<{ stop: () => void } | null>(null);
   const meetingIdRef = useRef<string | null>(null);
@@ -152,39 +159,30 @@ export default function MeetingEnterprisePage() {
     hubRef.current = conn;
   }, []);
 
-  async function startMeeting(demo: boolean) {
+  async function startMeeting() {
     setBusy(true);
     setError(null);
     setCopilot(null);
+    setBotStatus(null);
     try {
+      const selfName = meetingSelfDisplayName();
       const dto = await meetingFetch<MeetingDto>('/api/meetings', {
         method: 'POST',
         body: JSON.stringify({
-          title: demo ? 'Demo — Meeting Copilot Enterprise' : 'Reunión en vivo',
-          platform: demo ? 'WebRtcFallback' : platform,
+          title: title.trim() || 'Reunión en vivo',
+          platform,
           locale: 'es-MX',
-          tenantId: 'default',
-          selfDisplayName: 'Andrés',
-          selfAliases: ['Andres', 'Andi'],
+          tenantId: meetingTenantId(),
+          selfDisplayName: selfName,
+          selfAliases: [selfName],
           consentCaptured: consent,
-          demo,
+          demo: false,
         }),
       });
       setMeeting(dto);
       setNotesMd(dto.latestNotes?.markdown || '');
       setAnswers([]);
       await connectHub(dto.id);
-
-      // If demo includes directed question to Andrés, surface copiloto from ask
-      const directed = dto.insights.find((i) => i.type === 'DirectedQuestion');
-      if (directed) {
-        const ask = await meetingFetch<{ question: string; answers: Answer[] }>('/api/meetings/ask', {
-          method: 'POST',
-          body: JSON.stringify({ meetingId: dto.id, question: directed.summary }),
-        });
-        setCopilot({ question: ask.question, answers: ask.answers, insightId: directed.id });
-        setAnswers(ask.answers);
-      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No pude crear la reunión (¿meeting-api en :5088?)');
     } finally {
@@ -194,13 +192,25 @@ export default function MeetingEnterprisePage() {
 
   async function joinBot() {
     if (!meeting) return;
+    if (!consent && !meeting.consentCaptured) {
+      setError('Marca el consentimiento de grabación antes de unir el bot.');
+      return;
+    }
+    if (!botUrl.trim()) {
+      setError('Indica la URL de la reunión (Zoom).');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      await meetingFetch('/api/meetings/join-bot', {
-        method: 'POST',
-        body: JSON.stringify({ meetingId: meeting.id, platform, meetingUrl: botUrl }),
-      });
+      const result = await meetingFetch<{ joined: boolean; message: string; sessionId?: string | null }>(
+        '/api/meetings/join-bot',
+        {
+          method: 'POST',
+          body: JSON.stringify({ meetingId: meeting.id, platform, meetingUrl: botUrl.trim() }),
+        },
+      );
+      setBotStatus(result.message);
       const refreshed = await meetingFetch<MeetingDto>(`/api/meetings/${meeting.id}`);
       setMeeting(refreshed);
     } catch (e) {
@@ -245,7 +255,7 @@ export default function MeetingEnterprisePage() {
     };
     const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!Ctor || !meetingIdRef.current) {
-      setError('Mic no disponible — usa Demo o Chrome/Edge.');
+      setError('Mic no disponible — usa Chrome/Edge con Web Speech API, o envía audio al API.');
       return;
     }
     const rec = new Ctor();
@@ -295,23 +305,24 @@ export default function MeetingEnterprisePage() {
     e?.preventDefault();
     const hits = await meetingFetch<MemoryHit[]>('/api/memory/search', {
       method: 'POST',
-      body: JSON.stringify({ query: memoryQ, tenantId: 'default', limit: 8 }),
+      body: JSON.stringify({ query: memoryQ, tenantId: meetingTenantId(), limit: 8 }),
     });
     setMemoryHits(hits);
   }
 
-  async function seedMemory() {
+  async function upsertMemory(e: FormEvent) {
+    e.preventDefault();
+    if (!memoryQ.trim()) return;
     await meetingFetch('/api/memory', {
       method: 'POST',
       body: JSON.stringify({
         kind: 'Project',
-        title: 'QA Guardian',
-        content: 'Módulo de QA con meta de cierre el viernes, sujeto a validación de producción.',
-        projectKey: 'qa-guardian',
-        tenantId: 'default',
+        title: memoryQ.trim().slice(0, 80),
+        content: memoryQ.trim(),
+        projectKey: memoryQ.trim().toLowerCase().replace(/\s+/g, '-').slice(0, 40),
+        tenantId: meetingTenantId(),
       }),
     });
-    setMemoryQ('QA Guardian');
     await searchMemory();
   }
 
@@ -334,10 +345,14 @@ export default function MeetingEnterprisePage() {
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             Consentimiento grabación
           </label>
-          <button type="button" className="btn-ghost text-sm !py-2 !px-4" disabled={busy} onClick={() => void startMeeting(true)}>
-            Demo
-          </button>
-          <button type="button" className="btn-primary text-sm !py-2 !px-4" disabled={busy} onClick={() => void startMeeting(false)}>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="hidden rounded-xl border border-[var(--line)] bg-white/80 px-3 py-2 text-sm sm:block"
+            placeholder="Título de la reunión"
+            aria-label="Título de la reunión"
+          />
+          <button type="button" className="btn-primary text-sm !py-2 !px-4" disabled={busy} onClick={() => void startMeeting()}>
             Nueva reunión
           </button>
         </div>
@@ -352,12 +367,13 @@ export default function MeetingEnterprisePage() {
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--moss)]">
-                Captura · Zoom / Meet / Teams / WebRTC
+                Captura · Zoom / WebRTC
               </p>
               <h1 className="display mt-1 text-3xl text-[var(--ink)]">{meeting?.title || 'Sin sesión'}</h1>
               {meeting && (
                 <p className="text-sm text-[var(--moss)]">
                   {meeting.platform} · {meeting.status} · {meeting.id.slice(0, 8)}
+                  {meeting.consentCaptured ? ' · consentimiento OK' : ' · sin consentimiento'}
                 </p>
               )}
             </div>
@@ -379,27 +395,26 @@ export default function MeetingEnterprisePage() {
                 onChange={(e) => setPlatform(e.target.value)}
                 className="rounded-xl border border-[var(--line)] bg-white/80 px-3 py-2 text-sm"
               >
-                <option>Zoom</option>
-                <option>GoogleMeet</option>
-                <option>MicrosoftTeams</option>
-                <option>WebRtcFallback</option>
+                <option value="Zoom">Zoom</option>
+                <option value="WebRtcFallback">WebRTC (mic navegador)</option>
               </select>
               <input
                 value={botUrl}
                 onChange={(e) => setBotUrl(e.target.value)}
                 className="min-w-[220px] flex-1 rounded-xl border border-[var(--line)] bg-white/80 px-3 py-2 text-sm"
-                placeholder="URL de la reunión"
+                placeholder="URL Zoom (requiere ZOOM_CLIENT_ID/SECRET en el API)"
               />
               <button type="button" className="btn-ghost !py-2 !px-4 text-sm" disabled={busy} onClick={() => void joinBot()}>
                 Unir bot
               </button>
             </div>
           )}
+          {botStatus && <p className="mb-3 text-sm text-[var(--moss)]">{botStatus}</p>}
 
           {!meeting && (
             <p className="my-auto max-w-lg text-lg text-[var(--moss)]">
-              Arranca el API .NET (`dotnet run --project services/meeting-api/src/Meeting.Api`) y pulsa{' '}
-              <strong>Demo</strong> para ver captura, insights, acta y copiloto de respuestas.
+              Crea una reunión, marca el consentimiento si vas a unir un bot, captura con mic WebRTC o Zoom, genera el acta
+              y usa el copiloto de respuestas. API: <code className="text-sm">{meetingApiBase()}</code>
             </p>
           )}
 
@@ -473,9 +488,11 @@ export default function MeetingEnterprisePage() {
                 Buscar
               </button>
             </form>
-            <button type="button" className="mt-2 text-xs text-[var(--lime)]" onClick={() => void seedMemory()}>
-              Sembrar memoria QA Guardian
-            </button>
+            <form onSubmit={(e) => void upsertMemory(e)} className="mt-2">
+              <button type="submit" className="text-xs text-[var(--lime)]">
+                Guardar consulta actual en memoria
+              </button>
+            </form>
             <ul className="mt-3 space-y-2 text-sm">
               {memoryHits.map((h) => (
                 <li key={h.id} className="rounded-xl bg-white/8 px-3 py-2">
