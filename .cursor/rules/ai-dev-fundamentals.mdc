@@ -1,12 +1,35 @@
 ---
-description: Fundamentos de ingeniería con IA (smart zone, deep modules, feedback loops).
+description: Fundamentos de ingeniería con IA (smart zone, deep modules, feedback loops). Reglas siempre activas y cortas.
 alwaysApply: true
 ---
 
-# AI Dev Fundamentals
+# AI Dev Fundamentals (PyMEBot + Meeting Copilot)
 
-- Smart zone ≈ ≤100k tokens; prefer clear + asset over endless compact.
-- Alignment HITL; AFK only for well-scoped issues.
-- Deep modules; vertical slices; TDD on domain logic.
-- Review in a fresh context; push standards to reviewer, pull skills for implementer.
-- Anti doc-rot: archive done PRDs/issues.
+Mantén este contexto **pequeño**. No vuelques planes largos aquí.
+
+## Zonas del contexto
+- Trabaja en la **smart zone** (~≤100k tokens útiles). Si la sesión se alarga: **clear** y continúa desde un asset (issue/PRD/resumen), no compactes por hábito.
+- Preferir **clear + asset** sobre compactar historia enorme.
+
+## Forma del trabajo
+- Alineación (idea → criterio de hecho) = **human-in-the-loop** → skill `grill-me`.
+- Implementación de issues AFK etiquetados = agente autónomo con TDD + feedback loops → `implement-afk`.
+- No “specs → código” a ciegas: el **código es el campo de batalla**. Mantén módulos y contratos en mente.
+
+## Arquitectura
+- Preferir **deep modules**: interfaz pequeña, mucha lógica adentro, límites de test claros.
+- Cada issue debe ser un **vertical slice / tracer bullet** cuando sea posible.
+- Meeting backend: `services/meeting-api` (.NET). Commerce: `packages/*` + `apps/web`. No mezclar rewrites.
+
+## Calidad
+- Feedback loops son el techo: tests, typecheck, lint, `dotnet test`, contratos.
+- Preferir **TDD** (red → green → refactor) en lógica de dominio.
+- Review del agente en **contexto limpio** → `review-smart`.
+- QA humano impone gusto → `docs/dev-workflow/QA-CHECKLIST.md`.
+
+## Estándares
+- Implementer: **pull** (skills/docs bajo demanda).
+- Reviewer: **push** (pegar estándares + diff en sesión fresca).
+
+## Doc rot
+- Issues/PRDs locales son assets de viaje. Al cerrar: archivar/borrar o marcar done.
