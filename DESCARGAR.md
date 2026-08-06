@@ -4,6 +4,18 @@ Repositorio: **https://github.com/edilsonandres01-hub/Proyecto-**
 
 > Nota: la URL correcta es `Proyecto-` (con guion). No existe el repo `Proyectos`.
 
+## Opción C — Dejarlo en Documents (ruta pedida)
+
+En Windows, después de descargar/descomprimir el ZIP:
+
+1. Entra a `apps\backup-monitor`
+2. Doble clic en **`COPIAR-A-DOCUMENTS.bat`**
+3. Se copiará todo a:
+
+`C:\Users\edilson.alvarez\Documents\Grabaciones de sonido\backup-monitor`
+
+4. Desde esa carpeta ejecuta **`INICIAR.bat`**
+
 ## Opción A — Descargar ZIP (más simple)
 
 1. Abre: https://github.com/edilsonandres01-hub/Proyecto-
