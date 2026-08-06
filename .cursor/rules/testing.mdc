@@ -1,0 +1,11 @@
+---
+description: Feedback loops obligatorios.
+alwaysApply: true
+---
+
+# Testing
+
+- Domain/Application: xUnit + FluentAssertions.
+- TS packages: node:test.
+- Before PR: `dotnet test` in `services/meeting-api` and `npm test`.
+- Prefer golden JSON for insight extraction.

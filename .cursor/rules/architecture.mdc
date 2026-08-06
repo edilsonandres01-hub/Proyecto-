@@ -1,0 +1,12 @@
+---
+description: Arquitectura Meeting Copilot hybrid + PyMEBot boundaries.
+alwaysApply: true
+---
+
+# Architecture
+
+- Meeting backend lives in `services/meeting-api` (.NET 9 Clean Arch / MediatR CQRS).
+- Meeting UI in `apps/web` `/meeting`; Electron shell in `apps/meeting-desktop`.
+- Do not rewrite PyMEBot commerce (`packages/core|agents|adapters`) into .NET.
+- Prefer Kafka topics from `Meeting.Contracts`; SignalR for UI push.
+- Adapters: Zoom first; Meet/Teams behind `IMeetingBotAdapter`.

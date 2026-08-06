@@ -7,9 +7,11 @@
   ],
   "scripts": {
     "dev": "npm run dev -w web",
-    "build": "npm run build -w @pymebot/adapters && npm run build -w @pymebot/agents && npm run db:generate -w @pymebot/db && npm run build -w web",
+    "build": "npm run build -w @pymebot/adapters && npm run build -w @pymebot/agents && npm run build -w @pymebot/meeting && npm run db:generate -w @pymebot/db && npm run build -w web",
     "start": "npm run start -w web",
-    "test": "npm run test -w @pymebot/core && npm run test -w @pymebot/agents && npm run test -w web",
+    "test": "npm run test -w @pymebot/core && npm run test -w @pymebot/agents && npm run test -w @pymebot/meeting && npm run test -w web",
+    "test:meeting-api": "dotnet test services/meeting-api/Meeting.sln",
+    "meeting-api": "dotnet run --project services/meeting-api/src/Meeting.Api",
     "db:generate": "npm run db:generate -w @pymebot/db",
     "db:push": "npm run db:push -w @pymebot/db",
     "db:seed": "npm run db:seed -w @pymebot/db",

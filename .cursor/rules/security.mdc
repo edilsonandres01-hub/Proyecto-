@@ -1,0 +1,12 @@
+---
+description: Seguridad reuniones — consentimiento, PII, tenant.
+alwaysApply: true
+---
+
+# Security
+
+- Require `ConsentCaptured` before bot join / recording paths.
+- Never log raw secrets (Zoom/Deepgram/OpenAI keys).
+- Tenant isolation on meetings and memory.
+- Redact obvious PII in logs; audit join/leave.
+- OIDC/JWT for non-local environments.
