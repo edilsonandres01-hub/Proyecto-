@@ -25,15 +25,17 @@ Abre:
 - Landing: http://localhost:3000
 - Portal merchant: http://localhost:3000/portal
 - Simulador WhatsApp: http://localhost:3000/sim
+- Meeting Copilot: http://localhost:3000/meeting
 
 Tenant demo: `tenant_demo_mx` (Abarrotes Sol)
 ## Monorepo
 
 | Path | Package |
 |------|---------|
-| `apps/web` | Next.js landing + portal + simulador + APIs |
+| `apps/web` | Next.js landing + portal + simulador + Meeting Copilot + APIs |
 | `packages/core` | Dominio puro (stock, pedidos, intent) |
 | `packages/agents` | Orquestador conversacional |
+| `packages/meeting` | Transcripción, notas importantes, respuestas al instante |
 | `packages/adapters` | Mocks SPEI/CoDi/Pix + CFDI/NFC-e |
 | `packages/db` | Prisma + SQLite |
 

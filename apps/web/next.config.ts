@@ -1,7 +1,13 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
-  transpilePackages: ['@pymebot/core', '@pymebot/adapters', '@pymebot/agents', '@pymebot/db'],
+  transpilePackages: [
+    '@pymebot/core',
+    '@pymebot/adapters',
+    '@pymebot/agents',
+    '@pymebot/db',
+    '@pymebot/meeting',
+  ],
   serverExternalPackages: ['@prisma/client', 'prisma'],
   webpack: (config) => {
     config.resolve.extensionAlias = {

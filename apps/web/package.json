@@ -14,6 +14,7 @@
     "@pymebot/agents": "*",
     "@pymebot/core": "*",
     "@pymebot/db": "*",
+    "@pymebot/meeting": "*",
     "framer-motion": "^12.6.0",
     "next": "^15.5.7",
     "react": "^19.0.0",
