@@ -1,0 +1,13 @@
+{
+  "name": "meeting-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.2.0"
+  }
+}

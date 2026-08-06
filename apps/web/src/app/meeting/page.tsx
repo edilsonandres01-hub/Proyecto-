@@ -1,133 +1,224 @@
 'use client';
 
 import Link from 'next/link';
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import * as signalR from '@microsoft/signalr';
+import { meetingApiBase, meetingFetch } from '@/lib/meeting-api';
 
-type Note = {
+type Insight = {
   id: string;
-  kind: 'action' | 'decision' | 'risk' | 'open_question' | 'highlight';
-  text: string;
-  score: number;
+  type: string;
+  priority: string;
+  topic: string;
+  summary: string;
+  evidence: string;
+  assignee?: string | null;
+  dueDateHint?: string | null;
+  responseTimeHint?: string | null;
 };
 
-type Segment = { id: string; speaker?: string; text: string; at: string };
+type Utterance = { id: string; text: string; speakerLabel?: string | null; isFinal: boolean; timestamp: string };
+type Answer = { id: string; text: string; confidence: number; tone: string; evidence: string[] };
+type NoteDoc = { id: string; version: number; markdown: string; jsonPayload: string };
+type MemoryHit = { id: string; kind: string; title: string; content: string };
 
-type Answer = {
+type MeetingDto = {
   id: string;
-  text: string;
-  confidence: number;
-  evidence: string[];
-  tone: 'direct' | 'cautious' | 'clarify';
+  title: string;
+  platform: string;
+  status: string;
+  consentCaptured: boolean;
+  utterances: Utterance[];
+  insights: Insight[];
+  latestNotes?: NoteDoc | null;
 };
 
-type SpeechRec = {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  onresult: ((ev: SpeechRecognitionEventLike) => void) | null;
-  onerror: ((ev: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
+type CopilotAlert = {
+  question: string;
+  answers: Answer[];
+  insightId?: string;
 };
 
-type SpeechRecognitionEventLike = {
-  resultIndex: number;
-  results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>;
+const KIND_LABEL: Record<string, string> = {
+  Decision: 'Decisión',
+  Task: 'Tarea',
+  Risk: 'Riesgo',
+  Agreement: 'Acuerdo',
+  DirectedQuestion: 'Pregunta',
+  Date: 'Fecha',
+  Highlight: 'Dato',
 };
 
-declare global {
-  interface Window {
-    webkitSpeechRecognition?: new () => SpeechRec;
-    SpeechRecognition?: new () => SpeechRec;
-  }
-}
-
-const KIND_LABEL: Record<Note['kind'], string> = {
-  decision: 'Decisión',
-  action: 'Acción',
-  risk: 'Riesgo',
-  open_question: 'Pregunta',
-  highlight: 'Dato',
-};
-
-const QUICK_ASK = [
-  '¿Cuál es el presupuesto?',
-  '¿Qué quedó decidido?',
-  '¿Cuáles son los riesgos?',
-  '¿Quién tiene acciones?',
-];
-
-export default function MeetingPage() {
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [title, setTitle] = useState('Reunión');
-  const [segments, setSegments] = useState<Segment[]>([]);
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [listening, setListening] = useState(false);
+export default function MeetingEnterprisePage() {
+  const [meeting, setMeeting] = useState<MeetingDto | null>(null);
   const [interim, setInterim] = useState('');
+  const [listening, setListening] = useState(false);
   const [question, setQuestion] = useState('');
   const [answers, setAnswers] = useState<Answer[]>([]);
-  const [busyAsk, setBusyAsk] = useState(false);
+  const [copilot, setCopilot] = useState<CopilotAlert | null>(null);
+  const [notesMd, setNotesMd] = useState('');
+  const [memoryQ, setMemoryQ] = useState('');
+  const [memoryHits, setMemoryHits] = useState<MemoryHit[]>([]);
+  const [botUrl, setBotUrl] = useState('https://zoom.us/j/demo');
+  const [platform, setPlatform] = useState('Zoom');
+  const [consent, setConsent] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [speechSupported, setSpeechSupported] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const recognitionRef = useRef<SpeechRec | null>(null);
-  const sessionIdRef = useRef<string | null>(null);
+  const recognitionRef = useRef<{ stop: () => void } | null>(null);
+  const meetingIdRef = useRef<string | null>(null);
+  const hubRef = useRef<signalR.HubConnection | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    sessionIdRef.current = sessionId;
-  }, [sessionId]);
-
-  useEffect(() => {
-    setSpeechSupported(Boolean(window.SpeechRecognition || window.webkitSpeechRecognition));
-  }, []);
+    meetingIdRef.current = meeting?.id ?? null;
+  }, [meeting?.id]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [segments, interim]);
+  }, [meeting?.utterances, interim]);
 
-  const applySnapshot = useCallback(
-    (data: { session: { id: string; title: string; segments: Segment[] }; notes: Note[] }) => {
-      setSessionId(data.session.id);
-      setTitle(data.session.title);
-      setSegments(data.session.segments);
-      setNotes(data.notes);
-      setAnswers([]);
-      setError(null);
-    },
-    [],
-  );
+  const connectHub = useCallback(async (meetingId: string) => {
+    await hubRef.current?.stop().catch(() => undefined);
+    const conn = new signalR.HubConnectionBuilder()
+      .withUrl(`${meetingApiBase()}/hubs/meeting`)
+      .withAutomaticReconnect()
+      .build();
 
-  async function startSession(demo: boolean) {
-    setError(null);
-    stopListening();
-    const res = await fetch('/api/meeting/session', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ demo, title: demo ? 'Demo — piloto ventas' : 'Reunión en vivo' }),
+    conn.on('transcript', (ev: { text: string; speakerLabel?: string; isFinal: boolean; utteranceId: string; at: string }) => {
+      if (!ev.isFinal) {
+        setInterim(ev.text);
+        return;
+      }
+      setInterim('');
+      setMeeting((m) => {
+        if (!m) return m;
+        if (m.utterances.some((u) => u.id === ev.utteranceId)) return m;
+        return {
+          ...m,
+          utterances: [
+            ...m.utterances,
+            {
+              id: ev.utteranceId,
+              text: ev.text,
+              speakerLabel: ev.speakerLabel,
+              isFinal: true,
+              timestamp: ev.at,
+            },
+          ],
+        };
+      });
     });
-    if (!res.ok) {
-      setError('No pude crear la sesión.');
-      return;
+
+    conn.on('insight', (ev: Insight & { insightId?: string; summary: string; type: string }) => {
+      setMeeting((m) => {
+        if (!m) return m;
+        const id = (ev as { insightId?: string }).insightId || ev.id;
+        if (m.insights.some((i) => i.id === id)) return m;
+        return {
+          ...m,
+          insights: [
+            {
+              id,
+              type: ev.type,
+              priority: (ev as { priority?: string }).priority || 'Medium',
+              topic: (ev as { tema?: string; topic?: string }).tema || ev.topic || 'General',
+              summary: ev.summary,
+              evidence: (ev as { evidence?: string }).evidence || ev.summary,
+              assignee: (ev as { destinatario?: string; assignee?: string }).destinatario || ev.assignee,
+              responseTimeHint: (ev as { tiempoRespuesta?: string }).tiempoRespuesta,
+            },
+            ...m.insights,
+          ],
+        };
+      });
+    });
+
+    conn.on(
+      'copilot',
+      (ev: { question: string; answers: Answer[]; insightId: string }) => {
+        setCopilot({ question: ev.question, answers: ev.answers, insightId: ev.insightId });
+        setAnswers(ev.answers);
+      },
+    );
+
+    conn.on('notes', (ev: { markdown: string; version: number }) => {
+      setNotesMd(ev.markdown);
+    });
+
+    await conn.start();
+    await conn.invoke('JoinMeeting', meetingId);
+    hubRef.current = conn;
+  }, []);
+
+  async function startMeeting(demo: boolean) {
+    setBusy(true);
+    setError(null);
+    setCopilot(null);
+    try {
+      const dto = await meetingFetch<MeetingDto>('/api/meetings', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: demo ? 'Demo — Meeting Copilot Enterprise' : 'Reunión en vivo',
+          platform: demo ? 'WebRtcFallback' : platform,
+          locale: 'es-MX',
+          tenantId: 'default',
+          selfDisplayName: 'Andrés',
+          selfAliases: ['Andres', 'Andi'],
+          consentCaptured: consent,
+          demo,
+        }),
+      });
+      setMeeting(dto);
+      setNotesMd(dto.latestNotes?.markdown || '');
+      setAnswers([]);
+      await connectHub(dto.id);
+
+      // If demo includes directed question to Andrés, surface copiloto from ask
+      const directed = dto.insights.find((i) => i.type === 'DirectedQuestion');
+      if (directed) {
+        const ask = await meetingFetch<{ question: string; answers: Answer[] }>('/api/meetings/ask', {
+          method: 'POST',
+          body: JSON.stringify({ meetingId: dto.id, question: directed.summary }),
+        });
+        setCopilot({ question: ask.question, answers: ask.answers, insightId: directed.id });
+        setAnswers(ask.answers);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No pude crear la reunión (¿meeting-api en :5088?)');
+    } finally {
+      setBusy(false);
     }
-    const data = await res.json();
-    applySnapshot(data);
+  }
+
+  async function joinBot() {
+    if (!meeting) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await meetingFetch('/api/meetings/join-bot', {
+        method: 'POST',
+        body: JSON.stringify({ meetingId: meeting.id, platform, meetingUrl: botUrl }),
+      });
+      const refreshed = await meetingFetch<MeetingDto>(`/api/meetings/${meeting.id}`);
+      setMeeting(refreshed);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Bot join failed');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function pushSegment(text: string, speaker = 'Tú') {
-    const id = sessionIdRef.current;
+    const id = meetingIdRef.current;
     if (!id || !text.trim()) return;
-    const res = await fetch('/api/meeting/segment', {
+    const dto = await meetingFetch<MeetingDto>('/api/meetings/transcript', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId: id, text, speaker }),
+      body: JSON.stringify({ meetingId: id, text, speakerLabel: speaker, isFinal: true }),
     });
-    if (!res.ok) return;
-    const data = await res.json();
-    setSegments(data.session.segments);
-    setNotes(data.notes);
+    setMeeting(dto);
+    setNotesMd(dto.latestNotes?.markdown || notesMd);
   }
 
   function stopListening() {
@@ -138,165 +229,192 @@ export default function MeetingPage() {
   }
 
   function startListening() {
-    const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Ctor) {
-      setError('Tu navegador no soporta transcripción en vivo. Usa Demo o Chrome/Edge.');
+    const w = window as unknown as {
+      SpeechRecognition?: new () => SpeechRec;
+      webkitSpeechRecognition?: new () => SpeechRec;
+    };
+    type SpeechRec = {
+      lang: string;
+      continuous: boolean;
+      interimResults: boolean;
+      onresult: ((ev: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+      onerror: (() => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+    };
+    const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!Ctor || !meetingIdRef.current) {
+      setError('Mic no disponible — usa Demo o Chrome/Edge.');
       return;
     }
-    if (!sessionIdRef.current) {
-      setError('Inicia una sesión primero.');
-      return;
-    }
-
     const rec = new Ctor();
     rec.lang = 'es-MX';
     rec.continuous = true;
     rec.interimResults = true;
     rec.onresult = (ev) => {
-      let interimBuf = '';
+      let buf = '';
       for (let i = ev.resultIndex; i < ev.results.length; i += 1) {
         const piece = ev.results[i]![0].transcript;
-        if (ev.results[i]!.isFinal) {
-          void pushSegment(piece, 'Tú');
-        } else {
-          interimBuf += piece;
-        }
+        if (ev.results[i]!.isFinal) void pushSegment(piece);
+        else buf += piece;
       }
-      setInterim(interimBuf);
+      setInterim(buf);
     };
-    rec.onerror = (ev) => {
-      if (ev.error !== 'no-speech') {
-        setError(`Micrófono: ${ev.error}`);
-      }
-      setListening(false);
-    };
-    rec.onend = () => {
-      setListening(false);
-      setInterim('');
-    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
     recognitionRef.current = rec;
     rec.start();
     setListening(true);
-    setError(null);
   }
 
   async function ask(q: string) {
-    const trimmed = q.trim();
-    if (!trimmed || !sessionId || busyAsk) return;
-    setBusyAsk(true);
-    setQuestion(trimmed);
+    if (!meeting || !q.trim()) return;
+    setBusy(true);
     try {
-      const res = await fetch('/api/meeting/ask', {
+      const res = await meetingFetch<{ question: string; answers: Answer[] }>('/api/meetings/ask', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId, question: trimmed }),
+        body: JSON.stringify({ meetingId: meeting.id, question: q }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'No pude sugerir respuestas.');
-        return;
-      }
-      setAnswers(data.answers);
+      setQuestion(res.question);
+      setAnswers(res.answers);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Ask failed');
     } finally {
-      setBusyAsk(false);
+      setBusy(false);
     }
   }
 
-  function onAskSubmit(e: FormEvent) {
-    e.preventDefault();
-    void ask(question);
+  async function generateMinutes() {
+    if (!meeting) return;
+    const notes = await meetingFetch<NoteDoc>(`/api/meetings/${meeting.id}/minutes`, { method: 'POST' });
+    setNotesMd(notes.markdown);
   }
 
-  const noteCounts = useMemo(() => {
-    return notes.reduce(
-      (acc, n) => {
-        acc[n.kind] = (acc[n.kind] || 0) + 1;
-        return acc;
-      },
-      {} as Partial<Record<Note['kind'], number>>,
-    );
-  }, [notes]);
+  async function searchMemory(e?: FormEvent) {
+    e?.preventDefault();
+    const hits = await meetingFetch<MemoryHit[]>('/api/memory/search', {
+      method: 'POST',
+      body: JSON.stringify({ query: memoryQ, tenantId: 'default', limit: 8 }),
+    });
+    setMemoryHits(hits);
+  }
+
+  async function seedMemory() {
+    await meetingFetch('/api/memory', {
+      method: 'POST',
+      body: JSON.stringify({
+        kind: 'Project',
+        title: 'QA Guardian',
+        content: 'Módulo de QA con meta de cierre el viernes, sujeto a validación de producción.',
+        projectKey: 'qa-guardian',
+        tenantId: 'default',
+      }),
+    });
+    setMemoryQ('QA Guardian');
+    await searchMemory();
+  }
 
   return (
     <main className="atmosphere min-h-screen">
       <div className="grid-noise pointer-events-none absolute inset-0 opacity-60" />
 
-      <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-5 py-5 md:px-8">
+      <header className="relative z-10 mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-5 md:px-8">
         <div className="flex items-center gap-4">
           <Link href="/" className="text-sm font-semibold text-[var(--moss)]">
             PyMEBot
           </Link>
-          <span className="display text-2xl font-semibold tracking-tight text-[var(--ink)]">
-            Meeting Copilot
+          <span className="display text-2xl font-semibold text-[var(--ink)]">Meeting Copilot</span>
+          <span className="hidden text-xs font-semibold uppercase tracking-wider text-[var(--moss)] sm:inline">
+            Enterprise
           </span>
         </div>
-        <div className="flex items-center gap-2">
-          <button type="button" className="btn-ghost text-sm !py-2 !px-4" onClick={() => void startSession(true)}>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-xs text-[var(--moss)]">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+            Consentimiento grabación
+          </label>
+          <button type="button" className="btn-ghost text-sm !py-2 !px-4" disabled={busy} onClick={() => void startMeeting(true)}>
             Demo
           </button>
-          <button type="button" className="btn-primary text-sm !py-2 !px-4" onClick={() => void startSession(false)}>
+          <button type="button" className="btn-primary text-sm !py-2 !px-4" disabled={busy} onClick={() => void startMeeting(false)}>
             Nueva reunión
           </button>
         </div>
       </header>
 
-      <section className="relative z-10 mx-auto grid max-w-7xl gap-6 px-5 pb-16 md:grid-cols-[1.2fr_0.9fr] md:px-8">
+      <section className="relative z-10 mx-auto grid max-w-7xl gap-6 px-5 pb-24 md:grid-cols-[1.15fr_0.85fr] md:px-8">
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
           className="flex min-h-[70vh] flex-col rounded-3xl border border-[var(--line)] bg-white/50 p-5 backdrop-blur-md md:p-6"
         >
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--moss)]">
-                Transcripción en vivo
+                Captura · Zoom / Meet / Teams / WebRTC
               </p>
-              <h1 className="display mt-1 text-3xl text-[var(--ink)]">{title}</h1>
-            </div>
-            <div className="flex items-center gap-2">
-              {sessionId && (
-                <button
-                  type="button"
-                  className={listening ? 'btn-primary !bg-[var(--coral)] !text-white' : 'btn-primary'}
-                  onClick={() => (listening ? stopListening() : startListening())}
-                  disabled={!speechSupported && !listening}
-                >
-                  {listening ? 'Detener mic' : 'Conectar mic'}
-                </button>
+              <h1 className="display mt-1 text-3xl text-[var(--ink)]">{meeting?.title || 'Sin sesión'}</h1>
+              {meeting && (
+                <p className="text-sm text-[var(--moss)]">
+                  {meeting.platform} · {meeting.status} · {meeting.id.slice(0, 8)}
+                </p>
               )}
             </div>
+            {meeting && (
+              <button
+                type="button"
+                className={listening ? 'btn-primary !bg-[var(--coral)] !text-white' : 'btn-primary'}
+                onClick={() => (listening ? stopListening() : startListening())}
+              >
+                {listening ? 'Detener mic' : 'WebRTC mic'}
+              </button>
+            )}
           </div>
 
-          {!sessionId && (
-            <div className="flex flex-1 flex-col items-start justify-center gap-4">
-              <p className="max-w-md text-lg text-[var(--moss)]">
-                Conéctate a la reunión con el micrófono, transcribe, captura notas importantes y obtén
-                respuestas al instante cuando te pregunten.
-              </p>
-              <p className="text-sm text-[var(--moss)]/80">
-                Empieza con <strong>Demo</strong> (sin mic) o <strong>Nueva reunión</strong> + micrófono.
-              </p>
+          {meeting && (
+            <div className="mb-4 flex flex-wrap gap-2 rounded-2xl border border-[var(--line)] bg-white/40 p-3">
+              <select
+                value={platform}
+                onChange={(e) => setPlatform(e.target.value)}
+                className="rounded-xl border border-[var(--line)] bg-white/80 px-3 py-2 text-sm"
+              >
+                <option>Zoom</option>
+                <option>GoogleMeet</option>
+                <option>MicrosoftTeams</option>
+                <option>WebRtcFallback</option>
+              </select>
+              <input
+                value={botUrl}
+                onChange={(e) => setBotUrl(e.target.value)}
+                className="min-w-[220px] flex-1 rounded-xl border border-[var(--line)] bg-white/80 px-3 py-2 text-sm"
+                placeholder="URL de la reunión"
+              />
+              <button type="button" className="btn-ghost !py-2 !px-4 text-sm" disabled={busy} onClick={() => void joinBot()}>
+                Unir bot
+              </button>
             </div>
           )}
 
-          {sessionId && (
-            <div className="flex-1 space-y-3 overflow-y-auto pr-1 text-[15px] leading-relaxed">
-              {segments.map((s) => (
-                <p key={s.id} className="text-[var(--ink)]">
-                  {s.speaker && (
-                    <span className="mr-2 font-semibold text-[var(--moss)]">{s.speaker}</span>
-                  )}
-                  {s.text}
+          {!meeting && (
+            <p className="my-auto max-w-lg text-lg text-[var(--moss)]">
+              Arranca el API .NET (`dotnet run --project services/meeting-api/src/Meeting.Api`) y pulsa{' '}
+              <strong>Demo</strong> para ver captura, insights, acta y copiloto de respuestas.
+            </p>
+          )}
+
+          {meeting && (
+            <div className="flex-1 space-y-3 overflow-y-auto text-[15px] leading-relaxed">
+              {meeting.utterances.map((u) => (
+                <p key={u.id}>
+                  {u.speakerLabel && <span className="mr-2 font-semibold text-[var(--moss)]">{u.speakerLabel}</span>}
+                  {u.text}
                 </p>
               ))}
-              {interim && (
-                <p className="italic text-[var(--moss)]/70">{interim}</p>
-              )}
+              {interim && <p className="italic text-[var(--moss)]/70">{interim}</p>}
               <div ref={bottomRef} />
             </div>
           )}
-
           {error && <p className="mt-3 text-sm text-[var(--coral)]">{error}</p>}
         </motion.div>
 
@@ -304,96 +422,130 @@ export default function MeetingPage() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.08 }}
-            className="rounded-3xl border border-[var(--line)] bg-white/50 p-5 backdrop-blur-md md:p-6"
+            className="rounded-3xl border border-[var(--line)] bg-white/50 p-5 backdrop-blur-md"
           >
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--moss)]">
-              Notas importantes
-            </p>
-            <p className="mt-1 text-sm text-[var(--moss)]/80">
-              {notes.length
-                ? `${notes.length} capturadas · ${noteCounts.decision || 0} decisiones · ${noteCounts.action || 0} acciones`
-                : 'Aparecerán decisiones, acciones, riesgos y preguntas abiertas.'}
-            </p>
-            <ul className="mt-4 max-h-56 space-y-3 overflow-y-auto">
-              <AnimatePresence initial={false}>
-                {notes.map((n) => (
-                  <motion.li
-                    key={n.id}
-                    initial={{ opacity: 0, x: 8 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    className="border-l-2 border-[var(--lime)] pl-3"
-                  >
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--moss)]">
-                      {KIND_LABEL[n.kind]}
-                    </span>
-                    <p className="text-sm text-[var(--ink)]">{n.text}</p>
-                  </motion.li>
-                ))}
-              </AnimatePresence>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--moss)]">Motor contextual</p>
+              <button type="button" className="text-xs font-semibold text-[var(--moss)]" onClick={() => void generateMinutes()}>
+                Generar acta
+              </button>
+            </div>
+            <ul className="mt-3 max-h-48 space-y-2 overflow-y-auto">
+              {(meeting?.insights || []).map((n) => (
+                <li key={n.id} className="border-l-2 border-[var(--lime)] pl-3">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--moss)]">
+                    {KIND_LABEL[n.type] || n.type}
+                    {n.assignee ? ` · ${n.assignee}` : ''}
+                  </span>
+                  <p className="text-sm text-[var(--ink)]">{n.summary}</p>
+                </li>
+              ))}
             </ul>
           </motion.div>
 
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.16 }}
-            className="flex flex-1 flex-col rounded-3xl border border-[var(--line)] bg-[var(--ink)] p-5 text-[var(--sand)] md:p-6"
+            transition={{ delay: 0.08 }}
+            className="rounded-3xl border border-[var(--line)] bg-white/50 p-5 backdrop-blur-md"
           >
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--lime)]">
-              Respuestas al instante
-            </p>
-            <p className="mt-1 text-sm text-white/70">
-              Cuando te pregunten en la reunión, escribe aquí y obtén opciones con evidencia.
-            </p>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--moss)]">Acta inteligente</p>
+            <pre className="mt-3 max-h-52 overflow-auto whitespace-pre-wrap font-sans text-xs leading-relaxed text-[var(--ink)]">
+              {notesMd || 'Sin acta todavía.'}
+            </pre>
+          </motion.div>
 
-            <div className="mt-3 flex flex-wrap gap-2">
-              {QUICK_ASK.map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  disabled={!sessionId || busyAsk}
-                  onClick={() => void ask(q)}
-                  className="rounded-full border border-white/20 px-3 py-1 text-xs text-white/90 hover:bg-white/10 disabled:opacity-40"
-                >
-                  {q}
-                </button>
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.12 }}
+            className="rounded-3xl border border-[var(--line)] bg-[var(--ink)] p-5 text-[var(--sand)]"
+          >
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--lime)]">Memoria enterprise</p>
+            <form onSubmit={(e) => void searchMemory(e)} className="mt-3 flex gap-2">
+              <input
+                value={memoryQ}
+                onChange={(e) => setMemoryQ(e.target.value)}
+                placeholder="Buscar contratos, proyectos…"
+                className="min-w-0 flex-1 rounded-2xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white outline-none"
+              />
+              <button type="submit" className="rounded-2xl bg-[var(--lime)] px-3 py-2 text-sm font-semibold text-[var(--ink)]">
+                Buscar
+              </button>
+            </form>
+            <button type="button" className="mt-2 text-xs text-[var(--lime)]" onClick={() => void seedMemory()}>
+              Sembrar memoria QA Guardian
+            </button>
+            <ul className="mt-3 space-y-2 text-sm">
+              {memoryHits.map((h) => (
+                <li key={h.id} className="rounded-xl bg-white/8 px-3 py-2">
+                  <span className="text-[11px] uppercase text-[var(--lime)]">{h.kind}</span>
+                  <p className="font-semibold">{h.title}</p>
+                  <p className="text-white/70">{h.content}</p>
+                </li>
               ))}
-            </div>
+            </ul>
 
-            <form onSubmit={onAskSubmit} className="mt-4 flex gap-2">
+            <form
+              className="mt-4 flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void ask(question);
+              }}
+            >
               <input
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                placeholder={sessionId ? 'Te preguntaron…' : 'Inicia una sesión primero'}
-                disabled={!sessionId || busyAsk}
-                className="min-w-0 flex-1 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none focus:border-[var(--lime)]"
+                placeholder="Pregunta manual…"
+                className="min-w-0 flex-1 rounded-2xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white outline-none"
               />
-              <button
-                type="submit"
-                disabled={!sessionId || busyAsk}
-                className="rounded-2xl bg-[var(--lime)] px-4 py-3 text-sm font-semibold text-[var(--ink)] disabled:opacity-40"
-              >
-                {busyAsk ? '…' : 'Sugerir'}
+              <button type="submit" className="rounded-2xl bg-[var(--lime)] px-3 py-2 text-sm font-semibold text-[var(--ink)]">
+                Sugerir
               </button>
             </form>
-
-            <ul className="mt-4 space-y-3">
+            <ul className="mt-3 space-y-2">
               {answers.map((a, idx) => (
-                <li key={a.id} className="rounded-2xl bg-white/8 px-4 py-3">
-                  <div className="mb-1 flex items-center justify-between gap-2 text-[11px] uppercase tracking-wider text-[var(--lime)]">
-                    <span>
-                      Opción {idx + 1} · {a.tone}
-                    </span>
-                    <span>{Math.round(a.confidence * 100)}%</span>
+                <li key={a.id} className="rounded-xl bg-white/8 px-3 py-2 text-sm">
+                  <div className="text-[11px] uppercase text-[var(--lime)]">
+                    Opción {idx + 1} · {a.tone} · {Math.round(a.confidence * 100)}%
                   </div>
-                  <p className="text-sm leading-relaxed text-white">{a.text}</p>
+                  {a.text}
                 </li>
               ))}
             </ul>
           </motion.div>
         </div>
       </section>
+
+      <AnimatePresence>
+        {copilot && (
+          <motion.aside
+            initial={{ opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 24 }}
+            className="fixed bottom-6 right-6 z-50 w-[min(420px,calc(100vw-2rem))] rounded-3xl border border-[var(--lime)] bg-[var(--ink)] p-5 text-[var(--sand)] shadow-[var(--shadow)]"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--amber)]">
+                  Pregunta detectada
+                </p>
+                <p className="mt-2 text-sm font-semibold text-white">&ldquo;{copilot.question}&rdquo;</p>
+              </div>
+              <button type="button" className="text-white/60" onClick={() => setCopilot(null)} aria-label="Cerrar">
+                ×
+              </button>
+            </div>
+            <p className="mt-3 text-xs uppercase tracking-wider text-[var(--lime)]">Respuesta sugerida</p>
+            <p className="mt-1 text-sm leading-relaxed text-white">
+              {copilot.answers[0]?.text || 'Sin sugerencia'}
+            </p>
+            {copilot.answers[1] && (
+              <p className="mt-2 text-xs text-white/65">Alt: {copilot.answers[1].text}</p>
+            )}
+          </motion.aside>
+        )}
+      </AnimatePresence>
     </main>
   );
 }

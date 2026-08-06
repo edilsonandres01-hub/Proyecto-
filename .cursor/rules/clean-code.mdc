@@ -1,0 +1,11 @@
+---
+description: Clean code defaults for TS and .NET.
+alwaysApply: true
+---
+
+# Clean code
+
+- Small focused types; avoid god services.
+- Domain has no infra imports.
+- Name events/commands explicitly; no silent catch.
+- Match existing naming in the package you touch.

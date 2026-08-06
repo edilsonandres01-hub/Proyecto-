@@ -1,0 +1,12 @@
+---
+description: Fundamentos de ingeniería con IA (smart zone, deep modules, feedback loops).
+alwaysApply: true
+---
+
+# AI Dev Fundamentals
+
+- Smart zone ≈ ≤100k tokens; prefer clear + asset over endless compact.
+- Alignment HITL; AFK only for well-scoped issues.
+- Deep modules; vertical slices; TDD on domain logic.
+- Review in a fresh context; push standards to reviewer, pull skills for implementer.
+- Anti doc-rot: archive done PRDs/issues.
