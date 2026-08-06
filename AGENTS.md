@@ -18,7 +18,7 @@ This monorepo ships two independent products; both run locally with no external 
 
 ### Running services (dev)
 - Web (both products' UI): `npm run dev` → http://localhost:3000 (routes `/`, `/portal`, `/sim`, `/meeting`).
-- Meeting API: run on **port 5088** to match the web UI default. Gotcha: `dotnet run` (and `npm run meeting-api`) picks the `launchSettings.json` profile which binds **5145**, not 5088. Force 5088 with either `dotnet run --project services/meeting-api/src/Meeting.Api --no-launch-profile` (uses `appsettings.json` `Urls`) or `ASPNETCORE_URLS=http://0.0.0.0:5088 dotnet run ...`. Swagger: http://localhost:5088/swagger.
+- Meeting API: run on **port 5088** to match the web UI default. Gotcha: `dotnet run` (and `npm run meeting-api`) picks the `launchSettings.json` profile which binds **5145**, not 5088. Force 5088 with either `dotnet run --project services/meeting-api/src/Meeting.Api --no-launch-profile` (uses `appsettings.json` `Urls`) or `ASPNETCORE_URLS=http://0.0.0.0:5088 dotnet run ...`. Root `/` redirects to Swagger; useful URLs: http://localhost:5088/swagger, http://localhost:5088/health. The Meeting Copilot UI is on the Next.js app: http://localhost:3000/meeting (not on :5088).
 - The Meeting API runs fully in-memory by default (in-memory store/event bus, hash-based embeddings, simulated Zoom join). Postgres/Kafka/Redis/Elasticsearch (`infra/docker/docker-compose.yml`) and Zoom/Deepgram/OpenAI keys are all optional; the code falls back gracefully. Docker is not installed in this environment and is not needed for local dev.
 
 ### Lint / test / build (see `package.json` scripts)
