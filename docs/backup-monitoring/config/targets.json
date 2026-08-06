@@ -1,0 +1,91 @@
+{
+  "timezone": "America/Bogota",
+  "schedule": "0 7 * * *",
+  "spreadsheet_id": "1womPWQUwGNNUG8wAKuC8cBZytjKE7xz74hVDQVfOEyE",
+  "sheet_gid": "1952398492",
+  "sheet_name": "Checklist_Backups",
+  "responsable_default": "Automatizacion Backups",
+  "min_size_bytes_default": 1048576,
+  "alert_channels": ["email"],
+  "empty_value_policy": {
+    "missing_file_name": "NO_ENCONTRADO",
+    "missing_size": "0 GB",
+    "access_error_size": "FALLO - SIN_ACCESO",
+    "restore_flag": "NO",
+    "not_applicable": "N/A"
+  },
+  "targets": [
+    {
+      "base_datos": "Sumimedical Horus",
+      "servidor": "PENDIENTE_CONFIG",
+      "base_path": "\\\\192.168.0.24\\BK_Horus\\CLIENTES_HORUS\\SUMIMEDICAL\\BK_SumimedicalHorus",
+      "month_style": "short_es",
+      "backup_full": "SI",
+      "backup_diferencial": "NO",
+      "backup_logs": "NO",
+      "hora_programacion": "02:00",
+      "file_glob": "*.bak",
+      "min_size_bytes": 1048576
+    },
+    {
+      "base_datos": "Dinamica",
+      "servidor": "PENDIENTE_CONFIG",
+      "base_path": "\\\\192.168.0.24\\BK_Horus\\BK_Dinamica",
+      "month_style": "short_es",
+      "backup_full": "SI",
+      "backup_diferencial": "NO",
+      "backup_logs": "NO",
+      "hora_programacion": "02:00",
+      "file_glob": "*.bak",
+      "min_size_bytes": 1048576
+    },
+    {
+      "base_datos": "Ferro FPS",
+      "servidor": "PENDIENTE_CONFIG",
+      "base_path": "\\\\192.168.0.24\\BK_Horus\\BK_Ferro_FPS",
+      "month_style": "short_es",
+      "backup_full": "SI",
+      "backup_diferencial": "NO",
+      "backup_logs": "NO",
+      "hora_programacion": "02:00",
+      "file_glob": "*.bak",
+      "min_size_bytes": 1048576
+    },
+    {
+      "base_datos": "Armonia",
+      "servidor": "PENDIENTE_CONFIG",
+      "base_path": "\\\\192.168.0.24\\BK_Horus\\BK_Armonia",
+      "month_style": "long_es",
+      "backup_full": "SI",
+      "backup_diferencial": "NO",
+      "backup_logs": "NO",
+      "hora_programacion": "02:00",
+      "file_glob": "*.bak",
+      "min_size_bytes": 1048576
+    },
+    {
+      "base_datos": "Medicina Integral",
+      "servidor": "PENDIENTE_CONFIG",
+      "base_path": "\\\\192.168.0.24\\BK_Horus\\CLIENTES_HORUS\\MEDICINA_INTEGRAL\\BK_Medicinaintegral",
+      "month_style": "long_es",
+      "backup_full": "SI",
+      "backup_diferencial": "NO",
+      "backup_logs": "NO",
+      "hora_programacion": "02:00",
+      "file_glob": "*.bak",
+      "min_size_bytes": 1048576
+    },
+    {
+      "base_datos": "Ecoimagen",
+      "servidor": "PENDIENTE_CONFIG",
+      "base_path": "\\\\192.168.0.24\\BK_Horus\\CLIENTES_HORUS\\ECOIMAGEN\\BK_Ecoimagen",
+      "month_style": "long_es",
+      "backup_full": "SI",
+      "backup_diferencial": "NO",
+      "backup_logs": "NO",
+      "hora_programacion": "02:00",
+      "file_glob": "*.bak",
+      "min_size_bytes": 1048576
+    }
+  ]
+}

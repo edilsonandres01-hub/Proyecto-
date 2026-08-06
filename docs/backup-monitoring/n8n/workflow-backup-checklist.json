@@ -1,0 +1,515 @@
+{
+  "name": "Backup Checklist Diario - BK_Horus",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "description": "Valida backups UNC diarios y registra 17 columnas en Google Sheets sin duplicados ni campos vacios."
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Bogota"
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * *"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Schedule 07:00 Bogota",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg",
+              "name": "configPath",
+              "value": "C:\\\\automation\\\\backup-monitoring\\\\config\\\\targets.json",
+              "type": "string"
+            },
+            {
+              "id": "ps1",
+              "name": "scriptPath",
+              "value": "C:\\\\automation\\\\backup-monitoring\\\\powershell\\\\Check-Backups.ps1",
+              "type": "string"
+            },
+            {
+              "id": "out",
+              "name": "outputJson",
+              "value": "C:\\\\automation\\\\backup-monitoring\\\\powershell\\\\last-run.json",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-paths",
+      "name": "Set Paths",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "command": "=powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"{{$json.scriptPath}}\" -ConfigPath \"{{$json.configPath}}\" -DryRun -OutputJson \"{{$json.outputJson}}\""
+      },
+      "id": "exec-check",
+      "name": "Execute Check-Backups.ps1",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [440, 300],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "fileSelector": "=C:\\\\automation\\\\backup-monitoring\\\\powershell\\\\last-run.json",
+        "options": {}
+      },
+      "id": "read-json",
+      "name": "Read last-run.json",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [660, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = items[0].binary && items[0].binary.data\n  ? Buffer.from(items[0].binary.data.data, 'base64').toString('utf8')\n  : (items[0].json.data || items[0].json.content || JSON.stringify(items[0].json));\n\nlet rows;\ntry {\n  const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;\n  rows = Array.isArray(parsed) ? parsed : [parsed];\n} catch (e) {\n  // fallback: si Read/Write File devolvió texto en json\n  const text = items[0].json && (items[0].json.data || items[0].json);\n  rows = typeof text === 'string' ? JSON.parse(text) : text;\n  if (!Array.isArray(rows)) rows = [rows];\n}\n\nconst required = [\n  'Fecha', 'Base de Datos', 'Servidor', 'Backup Full (Sí/No)', 'Backup Diferencial (Sí/No)',\n  'Backup Logs (Sí/No)', 'Ruta Almacenamiento', 'Archivo Generado', 'Validación Tamaño',\n  'Hora Programación', 'Prueba Restauración (Sí/No)', 'Servidor Restauración',\n  'Resultado Restauración', 'DBCC CHECKDB', 'Observaciones', 'Responsable', 'Estado'\n];\n\nconst out = [];\nfor (const row of rows) {\n  for (const key of required) {\n    if (row[key] === undefined || row[key] === null || String(row[key]).trim() === '') {\n      throw new Error(`Campo vacio no permitido: ${key} (${row['Base de Datos'] || '?'})`);\n    }\n  }\n  out.push({ json: {\n    fecha: row['Fecha'],\n    base_datos: row['Base de Datos'],\n    servidor: row['Servidor'],\n    backup_full: row['Backup Full (Sí/No)'],\n    backup_diferencial: row['Backup Diferencial (Sí/No)'],\n    backup_logs: row['Backup Logs (Sí/No)'],\n    ruta: row['Ruta Almacenamiento'],\n    archivo: row['Archivo Generado'],\n    validacion_tamano: row['Validación Tamaño'],\n    hora_programacion: row['Hora Programación'],\n    prueba_restauracion: row['Prueba Restauración (Sí/No)'],\n    servidor_restauracion: row['Servidor Restauración'],\n    resultado_restauracion: row['Resultado Restauración'],\n    dbcc: row['DBCC CHECKDB'],\n    observaciones: row['Observaciones'],\n    responsable: row['Responsable'],\n    estado: row['Estado'],\n    // valores listos para Append/Update en orden A-Q\n    row_values: required.map(k => String(row[k]))\n  }});\n}\nreturn out;"
+      },
+      "id": "normalize-rows",
+      "name": "Normalize A-Q (no empty)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [880, 300]
+    },
+    {
+      "parameters": {
+        "operation": "lookup",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1womPWQUwGNNUG8wAKuC8cBZytjKE7xz74hVDQVfOEyE"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1952398492"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Fecha",
+              "lookupValue": "={{$json.fecha}}"
+            },
+            {
+              "lookupColumn": "Base de Datos",
+              "lookupValue": "={{$json.base_datos}}"
+            }
+          ]
+        },
+        "options": {
+          "returnAllMatches": false
+        }
+      },
+      "id": "sheets-lookup",
+      "name": "Sheets Lookup Fecha+BD",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1100, 300],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Combina fila normalizada (izquierda en merge) con resultado lookup.\n// Si el Lookup devolvió fila con row_number / id, marcamos update.\nconst item = items[0].json;\nconst hasMatch = !!(item.row_number || item.rowNumber || item.id || item['Base de Datos']);\n// Cuando Lookup no encuentra, n8n suele devolver el input o vacio segun version.\nconst paired = $input.all();\nconst normalized = paired[0].json.fecha ? paired[0].json : item;\n\n// Heurística: si existe Fecha y Base de Datos en respuesta lookup Y coincide, update\nconst lookupHit = item && item['Fecha'] === normalized.fecha && item['Base de Datos'] === normalized.base_datos;\n\nreturn [{\n  json: {\n    ...normalized,\n    __action: lookupHit ? 'update' : 'append',\n    __row_number: item.row_number || item.rowNumber || null\n  }\n}];"
+      },
+      "id": "decide-upsert",
+      "name": "Decide Update or Append",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1320, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "is-update",
+              "leftValue": "={{$json.__action}}",
+              "rightValue": "update",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-update",
+      "name": "IF Update?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1540, 300]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1womPWQUwGNNUG8wAKuC8cBZytjKE7xz74hVDQVfOEyE"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1952398492"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Fecha": "={{$json.fecha}}",
+            "Base de Datos": "={{$json.base_datos}}",
+            "Servidor": "={{$json.servidor}}",
+            "Backup Full (Sí/No)": "={{$json.backup_full}}",
+            "Backup Diferencial (Sí/No)": "={{$json.backup_diferencial}}",
+            "Backup Logs (Sí/No)": "={{$json.backup_logs}}",
+            "Ruta Almacenamiento": "={{$json.ruta}}",
+            "Archivo Generado": "={{$json.archivo}}",
+            "Validación Tamaño": "={{$json.validacion_tamano}}",
+            "Hora Programación": "={{$json.hora_programacion}}",
+            "Prueba Restauración (Sí/No)": "={{$json.prueba_restauracion}}",
+            "Servidor Restauración": "={{$json.servidor_restauracion}}",
+            "Resultado Restauración": "={{$json.resultado_restauracion}}",
+            "DBCC CHECKDB": "={{$json.dbcc}}",
+            "Observaciones": "={{$json.observaciones}}",
+            "Responsable": "={{$json.responsable}}",
+            "Estado": "={{$json.estado}}"
+          },
+          "matchingColumns": [
+            "Fecha",
+            "Base de Datos"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "sheets-update",
+      "name": "Sheets Update A-Q",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1780, 180],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1womPWQUwGNNUG8wAKuC8cBZytjKE7xz74hVDQVfOEyE"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1952398492"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Fecha": "={{$json.fecha}}",
+            "Base de Datos": "={{$json.base_datos}}",
+            "Servidor": "={{$json.servidor}}",
+            "Backup Full (Sí/No)": "={{$json.backup_full}}",
+            "Backup Diferencial (Sí/No)": "={{$json.backup_diferencial}}",
+            "Backup Logs (Sí/No)": "={{$json.backup_logs}}",
+            "Ruta Almacenamiento": "={{$json.ruta}}",
+            "Archivo Generado": "={{$json.archivo}}",
+            "Validación Tamaño": "={{$json.validacion_tamano}}",
+            "Hora Programación": "={{$json.hora_programacion}}",
+            "Prueba Restauración (Sí/No)": "={{$json.prueba_restauracion}}",
+            "Servidor Restauración": "={{$json.servidor_restauracion}}",
+            "Resultado Restauración": "={{$json.resultado_restauracion}}",
+            "DBCC CHECKDB": "={{$json.dbcc}}",
+            "Observaciones": "={{$json.observaciones}}",
+            "Responsable": "={{$json.responsable}}",
+            "Estado": "={{$json.estado}}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "sheets-append",
+      "name": "Sheets Append A-Q",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1780, 420],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "id": "merge-after-sheets",
+      "name": "Merge After Sheets",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [2000, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "not-ok",
+              "leftValue": "={{$json.estado}}",
+              "rightValue": "OK",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-alert",
+      "name": "IF Estado != OK",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [2220, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "noreply@example.com",
+        "toEmail": "ops-backups@example.com",
+        "subject": "=[Backup FALLO] {{$json.base_datos}} {{$json.fecha}} — {{$json.estado}}",
+        "emailType": "text",
+        "message": "=Fallo en seguimiento de backup.\n\nFecha: {{$json.fecha}}\nBase de Datos: {{$json.base_datos}}\nServidor: {{$json.servidor}}\nRuta: {{$json.ruta}}\nArchivo: {{$json.archivo}}\nValidación Tamaño: {{$json.validacion_tamano}}\nEstado: {{$json.estado}}\nObservaciones: {{$json.observaciones}}\nResponsable: {{$json.responsable}}\n"
+      },
+      "id": "email-alert",
+      "name": "Email Alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [2460, 200],
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE_WITH_SMTP_CREDENTIAL_ID",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Setup\n1. Ajustar rutas en **Set Paths**.\n2. Conectar credencial Google Sheets (compartir spreadsheet con la cuenta).\n3. Conectar SMTP y cambiar from/to en **Email Alert**.\n4. Confirmar que `sheet` gid `1952398492` tiene headers A-Q del checklist real.\n5. Activar workflow.\n\nClave anti-duplicado: Fecha + Base de Datos.\nEstructura antigua Target_ID/Nombre_BD descartada.",
+        "height": 420,
+        "width": 380
+      },
+      "id": "sticky-setup",
+      "name": "Notas de setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-40, 40]
+    }
+  ],
+  "connections": {
+    "Schedule 07:00 Bogota": {
+      "main": [
+        [
+          {
+            "node": "Set Paths",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Paths": {
+      "main": [
+        [
+          {
+            "node": "Execute Check-Backups.ps1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Check-Backups.ps1": {
+      "main": [
+        [
+          {
+            "node": "Read last-run.json",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read last-run.json": {
+      "main": [
+        [
+          {
+            "node": "Normalize A-Q (no empty)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize A-Q (no empty)": {
+      "main": [
+        [
+          {
+            "node": "Sheets Lookup Fecha+BD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheets Lookup Fecha+BD": {
+      "main": [
+        [
+          {
+            "node": "Decide Update or Append",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide Update or Append": {
+      "main": [
+        [
+          {
+            "node": "IF Update?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Update?": {
+      "main": [
+        [
+          {
+            "node": "Sheets Update A-Q",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheets Append A-Q",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheets Update A-Q": {
+      "main": [
+        [
+          {
+            "node": "Merge After Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheets Append A-Q": {
+      "main": [
+        [
+          {
+            "node": "Merge After Sheets",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge After Sheets": {
+      "main": [
+        [
+          {
+            "node": "IF Estado != OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Estado != OK": {
+      "main": [
+        [
+          {
+            "node": "Email Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "tags": [
+    {
+      "name": "backups"
+    },
+    {
+      "name": "ops"
+    }
+  ],
+  "pinData": {}
+}
