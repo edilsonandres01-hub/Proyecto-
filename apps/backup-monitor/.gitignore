@@ -6,6 +6,7 @@ data/backup_monitor.db
 data/*.tmp
 data/server.log
 data/server.pid
+data/demo_share/
 *.egg-info/
 .pytest_cache/
 .venv/
