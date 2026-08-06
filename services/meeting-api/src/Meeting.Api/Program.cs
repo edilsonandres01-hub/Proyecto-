@@ -70,6 +70,9 @@ app.UseSwagger();
 app.UseSwaggerUI();
 app.UseCors();
 
+// Root has no homepage — redirect browsers to Swagger so localhost:5088/ is not a bare 404.
+app.MapGet("/", () => Results.Redirect("/swagger"));
+
 app.MapGet("/health", () => Results.Ok(new
 {
     status = "ok",
