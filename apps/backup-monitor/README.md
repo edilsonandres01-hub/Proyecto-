@@ -20,12 +20,20 @@ Aplicación **100% funcional** para seguimiento diario de backups en rutas UNC y
 
 ## Instalación (cualquier PC)
 
-### Windows
+> **Importante:** la página http://127.0.0.1:8787 solo funciona **después** de iniciar la app en **ese mismo computador**. Si ve `ERR_CONNECTION_REFUSED`, el servidor no está corriendo.
+
+### Windows (recomendado — un solo clic)
 
 1. Copie la carpeta `apps/backup-monitor` al PC (ej. `C:\Apps\backup-monitor`).
-2. Doble clic en **`install.bat`**.
-3. Doble clic en **`run.bat`**.
-4. Abra http://127.0.0.1:8787
+2. Instale [Python 3.10+](https://www.python.org/downloads/) marcando **Add python.exe to PATH**.
+3. Doble clic en **`INICIAR.bat`**.
+4. Espere a que se abra el navegador. **No cierre** la ventana negra mientras use la app.
+
+### Windows (pasos manuales)
+
+1. Doble clic en **`install.bat`**.
+2. Doble clic en **`run.bat`**.
+3. Abra http://127.0.0.1:8787
 
 ### Linux / macOS
 
@@ -37,6 +45,15 @@ chmod +x install.sh run.sh
 ```
 
 Abra http://127.0.0.1:8787
+
+### Si la página no carga
+
+| Síntoma | Causa | Solución |
+|---------|-------|----------|
+| `ERR_CONNECTION_REFUSED` | No ejecutó `INICIAR.bat` / `run.bat` | Inicie la app y deje la consola abierta |
+| Python no encontrado | No está en PATH | Reinstale Python con "Add to PATH" |
+| Puerto en uso | Otra instancia en 8787 | Cierre la otra ventana o cambie `web.port` en `data/settings.json` |
+| Abre 127.0.0.1 en otro PC | Localhost es solo de esa máquina | Ejecute la app en el mismo PC del navegador |
 
 ## Primer uso
 
