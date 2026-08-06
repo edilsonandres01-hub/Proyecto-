@@ -22,6 +22,14 @@ Aplicación **100% funcional** para seguimiento diario de backups en rutas UNC y
 
 > **Importante:** la página http://127.0.0.1:8787 solo funciona **después** de iniciar la app en **ese mismo computador**. Si ve `ERR_CONNECTION_REFUSED`, el servidor no está corriendo.
 
+### Setup automático (Linux / entorno cloud)
+
+```bash
+bash scripts/setup-backup-monitor.sh
+```
+
+Instala Python deps, crea datos demo, corre tests e inicia el servidor en el puerto **8787**.
+
 ### Windows (recomendado — un solo clic)
 
 1. Copie la carpeta `apps/backup-monitor` al PC (ej. `C:\Apps\backup-monitor`).

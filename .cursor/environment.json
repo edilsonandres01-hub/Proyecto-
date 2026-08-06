@@ -1,0 +1,5 @@
+{
+  "name": "Proyecto backup monitor",
+  "install": "sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-pip python3.12-venv curl >/dev/null && bash /workspace/scripts/setup-backup-monitor.sh --install-only",
+  "start": "bash /workspace/scripts/setup-backup-monitor.sh --start-only"
+}

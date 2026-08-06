@@ -4,6 +4,8 @@ __pycache__/
 data/settings.json
 data/backup_monitor.db
 data/*.tmp
+data/server.log
+data/server.pid
 *.egg-info/
 .pytest_cache/
 .venv/
