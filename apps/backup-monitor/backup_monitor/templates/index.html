@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Panel — Backup Monitor{% endblock %}
+{% block content %}
+<section class="hero-actions">
+  <div>
+    <h1>Seguimiento diario de backups</h1>
+    <p class="lede">Valida rutas UNC, registra las 17 columnas del checklist y evita duplicados por Fecha + Base de Datos.</p>
+  </div>
+  <form method="post" action="{{ url_for('run_now') }}">
+    <button class="btn primary" type="submit">Ejecutar ahora</button>
+  </form>
+</section>
+
+<section class="grid-2">
+  <div class="panel">
+    <h2>Últimas corridas</h2>
+    {% if runs %}
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Inicio</th>
+          <th>OK</th>
+          <th>Fallos</th>
+          <th>Sheets</th>
+          <th>Alertas</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in runs %}
+        <tr>
+          <td>{{ r.id }}</td>
+          <td>{{ r.started_at }}</td>
+          <td>{{ r.ok_count }}</td>
+          <td>{{ r.fail_count }}</td>
+          <td class="small">{{ r.sheets_status }}</td>
+          <td class="small">{{ r.alert_status }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">Aún no hay ejecuciones. Pulse <strong>Ejecutar ahora</strong>.</p>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <h2>Checklist local (upsert)</h2>
+    {% if rows %}
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Base de Datos</th>
+            <th>Archivo</th>
+            <th>Tamaño</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr class="{% if row.Estado == 'OK' %}row-ok{% else %}row-fail{% endif %}">
+            <td>{{ row['Fecha'] }}</td>
+            <td>{{ row['Base de Datos'] }}</td>
+            <td class="small">{{ row['Archivo Generado'] }}</td>
+            <td>{{ row['Validación Tamaño'] }}</td>
+            <td><span class="badge">{{ row['Estado'] }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="muted">Sin filas todavía.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

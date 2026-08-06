@@ -2,6 +2,15 @@
 
 Valida cada día los archivos de backup en rutas UNC de `\\192.168.0.24\BK_Horus`, registra el resultado en el Google Sheet de control (17 columnas) y alerta si falta el archivo, el tamaño es anormal o no hay acceso a la red.
 
+## Aplicación recomendada (despliegue en cualquier PC)
+
+Use la app lista para instalar en [`apps/backup-monitor/`](../../apps/backup-monitor/):
+
+- Windows: `install.bat` → `run.bat` → http://127.0.0.1:8787
+- Linux/macOS: `./install.sh` → `./run.sh`
+
+Incluye UI local, scheduler diario, SQLite, sync a Google Sheets y alertas SMTP.
+
 ## Por qué n8n self-hosted
 
 | Opción | Veredicto |

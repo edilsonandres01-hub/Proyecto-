@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Configuración — Backup Monitor{% endblock %}
+{% block content %}
+<h1>Configuración</h1>
+<p class="lede">Ajuste horario, Google Sheets, SMTP y las bases monitoreadas. Los cambios se guardan en <code>data/settings.json</code>.</p>
+
+<form method="post" class="config-form">
+  <fieldset>
+    <legend>Programación</legend>
+    <label>Timezone <input name="timezone" value="{{ settings.timezone }}" /></label>
+    <label>Hora <input type="number" min="0" max="23" name="schedule_hour" value="{{ settings.schedule_hour }}" /></label>
+    <label>Minuto <input type="number" min="0" max="59" name="schedule_minute" value="{{ settings.schedule_minute }}" /></label>
+    <label>Responsable <input name="responsable_default" value="{{ settings.responsable_default }}" /></label>
+    <label>Umbral bytes default <input type="number" name="min_size_bytes_default" value="{{ settings.min_size_bytes_default }}" /></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Google Sheets</legend>
+    <label>Spreadsheet ID <input name="spreadsheet_id" value="{{ settings.spreadsheet_id }}" /></label>
+    <label>Sheet gid <input name="sheet_gid" value="{{ settings.sheet_gid }}" /></label>
+    <label>Nombre hoja (opcional) <input name="sheet_name" value="{{ settings.sheet_name }}" placeholder="se resuelve por gid" /></label>
+    <label>Ruta JSON Service Account <input name="service_account_file" value="{{ settings.service_account_file }}" placeholder="C:\secrets\sheets-sa.json" /></label>
+    <p class="hint">Comparta el spreadsheet como Editor con el email de la service account.</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Alertas SMTP</legend>
+    <label class="check"><input type="checkbox" name="smtp_enabled" {% if settings.smtp.enabled %}checked{% endif %} /> Habilitar correo</label>
+    <label>Host <input name="smtp_host" value="{{ settings.smtp.host }}" /></label>
+    <label>Puerto <input type="number" name="smtp_port" value="{{ settings.smtp.port }}" /></label>
+    <label>Usuario <input name="smtp_user" value="{{ settings.smtp.user }}" /></label>
+    <label>Password <input type="password" name="smtp_password" value="" placeholder="(sin cambiar si vacío)" /></label>
+    <label>From <input name="smtp_from" value="{{ settings.smtp.from_email }}" /></label>
+    <label>To <input name="smtp_to" value="{{ settings.smtp.to_email }}" /></label>
+    <label class="check"><input type="checkbox" name="smtp_tls" {% if settings.smtp.use_tls %}checked{% endif %} /> TLS</label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Targets (JSON)</legend>
+    <textarea name="targets_json" rows="18">{{ settings.targets | tojson(indent=2) }}</textarea>
+  </fieldset>
+
+  <button class="btn primary" type="submit">Guardar</button>
+</form>
+{% endblock %}
