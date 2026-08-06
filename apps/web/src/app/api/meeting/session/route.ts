@@ -1,25 +1,15 @@
 import { NextResponse } from 'next/server';
-import { DEMO_TRANSCRIPT_ES } from '@pymebot/meeting';
-import { addMeetingSegment, createMeetingSession, snapshotMeeting } from '@/lib/meeting-store';
 
-export async function POST(req: Request) {
-  const body = (await req.json().catch(() => ({}))) as {
-    title?: string;
-    locale?: 'es-MX' | 'en-US';
-    demo?: boolean;
-  };
+/** Legacy in-process meeting API — retired. Use services/meeting-api (.NET). */
+export async function POST() {
+  return NextResponse.json(
+    {
+      error: 'Legacy /api/meeting routes are retired. Use NEXT_PUBLIC_MEETING_API_URL (meeting-api .NET) instead.',
+    },
+    { status: 410 },
+  );
+}
 
-  const session = createMeetingSession({
-    title: body.title || (body.demo ? 'Demo — piloto ventas' : 'Reunión en vivo'),
-    locale: body.locale ?? 'es-MX',
-  });
-
-  if (body.demo) {
-    for (const line of DEMO_TRANSCRIPT_ES.split('\n')) {
-      addMeetingSegment(session.id, { text: line, speaker: 'Demo' });
-    }
-  }
-
-  const snap = snapshotMeeting(session.id);
-  return NextResponse.json(snap, { status: 201 });
+export async function GET() {
+  return POST();
 }

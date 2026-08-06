@@ -1,25 +1,11 @@
 import { NextResponse } from 'next/server';
-import { addMeetingSegment } from '@/lib/meeting-store';
 
-export async function POST(req: Request) {
-  const body = (await req.json().catch(() => ({}))) as {
-    sessionId?: string;
-    text?: string;
-    speaker?: string;
-  };
-
-  if (!body.sessionId || !body.text?.trim()) {
-    return NextResponse.json({ error: 'sessionId and text required' }, { status: 400 });
-  }
-
-  const result = addMeetingSegment(body.sessionId, {
-    text: body.text,
-    speaker: body.speaker,
-  });
-
-  if (!result) {
-    return NextResponse.json({ error: 'session not found' }, { status: 404 });
-  }
-
-  return NextResponse.json(result);
+/** Legacy in-process meeting API — retired. Use services/meeting-api (.NET). */
+export async function POST() {
+  return NextResponse.json(
+    {
+      error: 'Legacy /api/meeting routes are retired. Use NEXT_PUBLIC_MEETING_API_URL (meeting-api .NET) instead.',
+    },
+    { status: 410 },
+  );
 }

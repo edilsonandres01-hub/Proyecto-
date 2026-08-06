@@ -35,6 +35,9 @@ public class MeetingFlowTests
     [Fact]
     public async Task Demo_meeting_extracts_directed_question_and_answers()
     {
+        Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Development");
+        Environment.SetEnvironmentVariable("ALLOW_DEMO_MODE", "true");
+
         var mediator = BuildMediator();
         var meeting = await mediator.Send(new CreateMeetingCommand(new CreateMeetingRequest(
             "Demo", "WebRtcFallback", null, "es-MX", "default", "Andrés", ["Andres"], true, true)));
@@ -46,6 +49,23 @@ public class MeetingFlowTests
         ask.Answers.Should().HaveCountGreaterThanOrEqualTo(2);
         ask.Answers.Select(a => a.Text).Should().Contain(t => t.Contains("15 mil", StringComparison.OrdinalIgnoreCase)
                                                                || t.Contains("presupuesto", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Demo_is_rejected_when_not_allowed()
+    {
+        Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Production");
+        Environment.SetEnvironmentVariable("ALLOW_DEMO_MODE", "true");
+
+        var mediator = BuildMediator();
+        var act = async () => await mediator.Send(new CreateMeetingCommand(new CreateMeetingRequest(
+            "Demo", "WebRtcFallback", null, "es-MX", "default", "Andrés", ["Andres"], true, true)));
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*Demo mode is disabled*");
+
+        Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Development");
+        Environment.SetEnvironmentVariable("ALLOW_DEMO_MODE", null);
     }
 
     [Fact]

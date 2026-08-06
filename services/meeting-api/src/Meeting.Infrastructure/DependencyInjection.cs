@@ -20,9 +20,20 @@ public static class DependencyInjection
 
         var pg = Environment.GetEnvironmentVariable("MEETING_DATABASE_URL")
                  ?? Environment.GetEnvironmentVariable("DATABASE_URL");
-        if (!string.IsNullOrWhiteSpace(pg) && pg.Contains("postgres", StringComparison.OrdinalIgnoreCase))
+        var isProduction = IsProduction();
+        var usePostgres = !string.IsNullOrWhiteSpace(pg)
+                          && (pg.Contains("postgres", StringComparison.OrdinalIgnoreCase)
+                              || pg.Contains("Host=", StringComparison.OrdinalIgnoreCase));
+
+        if (isProduction && !usePostgres)
         {
-            services.AddDbContext<MeetingDbContext>(o => o.UseNpgsql(NormalizeNpgsql(pg)));
+            throw new InvalidOperationException(
+                "Production requires MEETING_DATABASE_URL (Postgres). In-memory store is disabled.");
+        }
+
+        if (usePostgres)
+        {
+            services.AddDbContext<MeetingDbContext>(o => o.UseNpgsql(NormalizeNpgsql(pg!)));
             services.AddScoped<IMeetingRepository, MeetingRepository>();
             services.AddScoped<IMemoryRepository, MemoryRepository>();
         }
@@ -53,7 +64,15 @@ public static class DependencyInjection
         return services;
     }
 
-    private static string NormalizeNpgsql(string url)
+    private static bool IsProduction()
+    {
+        var env = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+                  ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
+                  ?? "Production";
+        return string.Equals(env, "Production", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static string NormalizeNpgsql(string url)
     {
         if (url.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase)
             || url.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))

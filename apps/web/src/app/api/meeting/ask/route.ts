@@ -1,20 +1,11 @@
 import { NextResponse } from 'next/server';
-import { askMeeting } from '@/lib/meeting-store';
 
-export async function POST(req: Request) {
-  const body = (await req.json().catch(() => ({}))) as {
-    sessionId?: string;
-    question?: string;
-  };
-
-  if (!body.sessionId || !body.question?.trim()) {
-    return NextResponse.json({ error: 'sessionId and question required' }, { status: 400 });
-  }
-
-  const result = askMeeting(body.sessionId, body.question);
-  if (!result) {
-    return NextResponse.json({ error: 'session not found' }, { status: 404 });
-  }
-
-  return NextResponse.json(result);
+/** Legacy in-process meeting API — retired. Use services/meeting-api (.NET). */
+export async function POST() {
+  return NextResponse.json(
+    {
+      error: 'Legacy /api/meeting routes are retired. Use NEXT_PUBLIC_MEETING_API_URL (meeting-api .NET) instead.',
+    },
+    { status: 410 },
+  );
 }

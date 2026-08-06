@@ -2,7 +2,7 @@
 
 ## Cursor Cloud specific instructions
 
-This monorepo ships two independent products; both run locally with no external services (everything degrades to in-memory / SQLite / mocks).
+This monorepo ships two independent products.
 
 - **PyMEBot commerce** — Next.js app in `apps/web` (landing `/`, portal `/portal`, WhatsApp simulator `/sim`) backed by Prisma + SQLite and the `packages/*` TS libs.
 - **Meeting Copilot Enterprise** — `services/meeting-api` (.NET 9 Clean Architecture API + SignalR) surfaced by the Next.js UI at `apps/web` `/meeting`. Optional Electron wrapper in `apps/meeting-desktop`.
@@ -14,14 +14,20 @@ This monorepo ships two independent products; both run locally with no external 
 ### Env files (not committed; recreate if missing)
 - `packages/db/.env` → `DATABASE_URL="file:./dev.db"`
 - `apps/web/.env` → `DATABASE_URL="file:<repo-abs-path>/packages/db/prisma/dev.db"` and `NEXT_PUBLIC_MEETING_API_URL=http://localhost:5088`
+- Root [`.env.example`](.env.example) documents compose / production vars.
 - The commerce `/api/chat` route returns "Tenant not found. Run db:seed." if the DB is not seeded.
 
 ### Running services (dev)
-- Web (both products' UI): `npm run dev` → http://localhost:3000 (routes `/`, `/portal`, `/sim`, `/meeting`).
-- Meeting API: run on **port 5088** to match the web UI default. Gotcha: `dotnet run` (and `npm run meeting-api`) picks the `launchSettings.json` profile which binds **5145**, not 5088. Force 5088 with either `dotnet run --project services/meeting-api/src/Meeting.Api --no-launch-profile` (uses `appsettings.json` `Urls`) or `ASPNETCORE_URLS=http://0.0.0.0:5088 dotnet run ...`. Root `/` redirects to Swagger; useful URLs: http://localhost:5088/swagger, http://localhost:5088/health. The Meeting Copilot UI is on the Next.js app: http://localhost:3000/meeting (not on :5088).
-- The Meeting API runs fully in-memory by default (in-memory store/event bus, hash-based embeddings, simulated Zoom join). Postgres/Kafka/Redis/Elasticsearch (`infra/docker/docker-compose.yml`) and Zoom/Deepgram/OpenAI keys are all optional; the code falls back gracefully. Docker is not installed in this environment and is not needed for local dev.
+- Web: `npm run dev` → http://localhost:3000 (`/`, `/portal`, `/sim`, `/meeting`).
+- Meeting API on **port 5088** (UI default). Gotcha: `dotnet run` / `npm run meeting-api` picks `launchSettings.json` (**5145**). Force 5088 with `--no-launch-profile` or `ASPNETCORE_URLS=http://0.0.0.0:5088`.
+- Development without `MEETING_DATABASE_URL` uses in-memory store. **Production requires Postgres** (`MEETING_DATABASE_URL`) and fails closed if missing.
+- Demo scripted meetings are **disabled** unless `ALLOW_DEMO_MODE=true` in a non-Production environment. The `/meeting` UI has no Demo button — use Nueva reunión + WebRTC mic / Zoom bot.
+- Zoom join without credentials succeeds only in Development (simulated); Production returns an error. Meet/Teams adapters are not available (fail closed).
+- Auth: set `REQUIRE_AUTH=true` + `OIDC_AUTHORITY` (+ optional `OIDC_AUDIENCE`) for real JWT Bearer. CORS origins from `CORS_ORIGINS` (comma-separated).
+- Deploy: `docker compose -f infra/docker/docker-compose.yml up -d --build` (web + meeting-api + postgres). Optional `--profile data-plane` for Kafka/Redis/ES.
+- Legacy Next routes under `/api/meeting/*` return **410 Gone**; the UI talks only to the .NET API.
 
 ### Lint / test / build (see `package.json` scripts)
 - Lint: `npm run lint`.
-- Tests: `npm test` (node:test across core/agents/meeting/web) and `dotnet test services/meeting-api/Meeting.sln` (xUnit).
-- Build: `npm run build` (web + TS packages); `dotnet build services/meeting-api/Meeting.sln`.
+- Tests: `npm test` and `dotnet test services/meeting-api/Meeting.sln`.
+- Build: `npm run build`; `dotnet build services/meeting-api/Meeting.sln`.
