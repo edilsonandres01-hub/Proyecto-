@@ -16,6 +16,14 @@ def create_app() -> Flask:
     app.secret_key = "backup-monitor-local-ui"
     init_db()
 
+    @app.after_request
+    def add_cors_headers(response):
+        # Permite que abrir.html (file:// o http) consulte /health
+        response.headers["Access-Control-Allow-Origin"] = "*"
+        response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        return response
+
     @app.context_processor
     def inject_globals():
         settings = load_settings()

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Abrir Backup Monitor</title>
+  <style>
+    :root {
+      --bg: #f3efe6;
+      --ink: #1c2418;
+      --panel: #fffdf8;
+      --line: #d5cbb8;
+      --accent: #0f6a4d;
+      --warn: #8a4b12;
+      --fail: #7a1f1f;
+      --muted: #5c6556;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", "IBM Plex Sans", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 0%, #e7f0e4 0%, transparent 42%),
+        linear-gradient(180deg, #f7f3ea, var(--bg));
+      display: grid;
+      place-items: center;
+      padding: 1.5rem;
+    }
+    .card {
+      width: min(560px, 100%);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 1.6rem;
+      box-shadow: 0 14px 36px rgba(40, 30, 10, 0.06);
+    }
+    h1 { margin: 0 0 0.4rem; font-size: 1.55rem; }
+    p { color: var(--muted); line-height: 1.45; }
+    .status {
+      margin: 1rem 0;
+      padding: 0.8rem 1rem;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #fff;
+      font-weight: 600;
+    }
+    .status.ok { border-color: #9ec9b5; color: var(--accent); background: #eef8f2; }
+    .status.wait { border-color: #e0c39a; color: var(--warn); background: #fff7ec; }
+    .status.fail { border-color: #e3b6b6; color: var(--fail); background: #fff2f0; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 1rem; }
+    a.btn, button.btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      text-decoration: none;
+      padding: 0.75rem 1.05rem;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      font: inherit;
+    }
+    a.btn.primary, button.btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    ol { margin: 0.6rem 0 0; padding-left: 1.2rem; color: var(--muted); }
+    code {
+      background: #f0ebe1;
+      padding: 0.1rem 0.35rem;
+      border-radius: 6px;
+      font-size: 0.92em;
+    }
+    .url { word-break: break-all; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Backup Monitor</h1>
+    <p>Abre el panel local desde esta página HTML. El servidor debe estar iniciado con <code>INICIAR.bat</code>.</p>
+
+    <div id="status" class="status wait">Comprobando http://127.0.0.1:8787 …</div>
+
+    <div class="actions">
+      <a class="btn primary" id="openBtn" href="http://127.0.0.1:8787/">Abrir panel</a>
+      <button class="btn" id="retryBtn" type="button">Reintentar</button>
+    </div>
+
+    <div id="help" hidden>
+      <p><strong>Si no carga:</strong></p>
+      <ol>
+        <li>Abre la carpeta <code>backup-monitor</code>.</li>
+        <li>Haz doble clic en <code>INICIAR.bat</code>.</li>
+        <li>Deja la ventana negra abierta.</li>
+        <li>Vuelve aquí y pulsa <strong>Reintentar</strong> o <strong>Abrir panel</strong>.</li>
+      </ol>
+      <p class="url">URL directa: <a href="http://127.0.0.1:8787/">http://127.0.0.1:8787/</a></p>
+    </div>
+  </main>
+
+  <script>
+    const APP_URL = "http://127.0.0.1:8787/";
+    const HEALTH_URL = "http://127.0.0.1:8787/health";
+    const statusEl = document.getElementById("status");
+    const helpEl = document.getElementById("help");
+    const openBtn = document.getElementById("openBtn");
+    const retryBtn = document.getElementById("retryBtn");
+
+    async function checkServer(autoRedirect) {
+      statusEl.className = "status wait";
+      statusEl.textContent = "Comprobando http://127.0.0.1:8787 …";
+      helpEl.hidden = true;
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 2500);
+
+      try {
+        const res = await fetch(HEALTH_URL, {
+          method: "GET",
+          cache: "no-store",
+          mode: "cors",
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json().catch(() => ({}));
+        statusEl.className = "status ok";
+        statusEl.textContent = "Servidor activo" + (data.version ? " (v" + data.version + ")" : "") + ". Puedes abrir el panel.";
+        if (autoRedirect) {
+          window.location.href = APP_URL;
+        }
+        return true;
+      } catch (err) {
+        clearTimeout(timer);
+        statusEl.className = "status fail";
+        statusEl.textContent = "No hay servidor en 127.0.0.1:8787. Ejecuta INICIAR.bat primero.";
+        helpEl.hidden = false;
+        return false;
+      }
+    }
+
+    openBtn.addEventListener("click", function (e) {
+      // navegación normal al panel
+    });
+    retryBtn.addEventListener("click", function () {
+      checkServer(true);
+    });
+
+    checkServer(true);
+  </script>
+</body>
+</html>

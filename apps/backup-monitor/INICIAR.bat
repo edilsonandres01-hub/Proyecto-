@@ -41,12 +41,13 @@ set BACKUP_MONITOR_DATA=%cd%\data
 set BACKUP_MONITOR_SETTINGS=%cd%\data\settings.json
 
 echo [2/3] Iniciando servidor en http://127.0.0.1:8787
-echo [3/3] Abriendo el navegador en 3 segundos...
+echo [3/3] Abriendo pagina HTML y panel en 3 segundos...
 echo.
 echo *** Deje esta ventana ABIERTA mientras use la aplicacion ***
 echo *** Si la cierra, la pagina dejara de cargar ***
 echo.
 
+start "" "%~dp0abrir.html"
 start "" cmd /c "timeout /t 3 /nobreak >nul & start http://127.0.0.1:8787/"
 
 ".venv\Scripts\python.exe" -m backup_monitor

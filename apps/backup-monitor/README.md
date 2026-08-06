@@ -34,8 +34,11 @@ Instala Python deps, crea datos demo, corre tests e inicia el servidor en el pue
 
 1. Copie la carpeta `apps/backup-monitor` al PC (ej. `C:\Apps\backup-monitor`).
 2. Instale [Python 3.10+](https://www.python.org/downloads/) marcando **Add python.exe to PATH**.
-3. Doble clic en **`INICIAR.bat`**.
-4. Espere a que se abra el navegador. **No cierre** la ventana negra mientras use la app.
+3. Doble clic en **`INICIAR.bat`** (instala/arranca el servidor).
+4. Opcional: doble clic en **`abrir.html`** o **`ABRIR-HTML.bat`** para entrar desde una página HTML.
+5. Espere a que se abra el navegador. **No cierre** la ventana negra mientras use la app.
+
+La página `abrir.html` comprueba si el servidor está activo en http://127.0.0.1:8787 y te redirige al panel.
 
 ### Windows (pasos manuales)
 
