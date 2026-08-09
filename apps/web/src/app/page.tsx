@@ -22,6 +22,9 @@ export default function HomePage() {
           PyMEBot
         </Link>
         <nav className="flex items-center gap-3 text-sm font-medium">
+          <Link href="/meeting" className="btn-ghost hidden sm:inline-flex">
+            Meeting Copilot
+          </Link>
           <Link href="/portal" className="btn-ghost hidden sm:inline-flex">
             Portal
           </Link>
@@ -60,6 +63,9 @@ export default function HomePage() {
           <motion.div variants={fadeUp} className="mt-10 flex flex-wrap gap-3">
             <Link href="/sim" className="btn-primary">
               Abrir simulador WhatsApp
+            </Link>
+            <Link href="/meeting" className="btn-ghost">
+              Meeting Copilot
             </Link>
             <Link href="/portal" className="btn-ghost">
               Ver portal merchant
